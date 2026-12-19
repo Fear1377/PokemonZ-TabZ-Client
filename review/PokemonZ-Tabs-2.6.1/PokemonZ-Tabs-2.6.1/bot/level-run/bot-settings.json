@@ -1,0 +1,13 @@
+{
+ "mode": "campaign",
+ "targetLevel": 30,
+ "species": "magikarp",
+ "modes": {
+  "campaign": "complete the five opening quests from Little Rattie's Siblings through Beedrill",
+  "full-campaign": "complete the opening quests and Pretty Birdy",
+  "kove-10": "train in Karp Kove up to level 10",
+  "level": "train until the configured target level",
+  "species": "seek the configured species in its supported training area",
+  "pretty-birdy": "walk to Blue Nest Pass and beat Pidgeys for the Pretty Birdy quest, then hand it in"
+ }
+}

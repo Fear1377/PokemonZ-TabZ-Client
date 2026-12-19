@@ -1,0 +1,4320 @@
+{
+ "bosses": [
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    349,
+    385
+   ],
+   "map": [
+    416,
+    484
+   ],
+   "mega": true,
+   "name": "Mega Gengar",
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    389,
+    385
+   ],
+   "map": [
+    456,
+    484
+   ],
+   "mega": false,
+   "name": "Aegislash",
+   "z": 1
+  },
+  {
+   "area": "UnderWater",
+   "bot": [
+    108,
+    280
+   ],
+   "map": [
+    175,
+    379
+   ],
+   "mega": false,
+   "name": "Gyarados",
+   "z": 1
+  },
+  {
+   "area": "CrystalCave",
+   "bot": [
+    404,
+    249
+   ],
+   "map": [
+    471,
+    348
+   ],
+   "mega": false,
+   "name": "Steelix",
+   "z": 1
+  },
+  {
+   "area": "Forest",
+   "bot": [
+    14,
+    163
+   ],
+   "map": [
+    81,
+    262
+   ],
+   "mega": false,
+   "name": "Beedrill",
+   "z": 1
+  },
+  {
+   "area": "Volcano",
+   "bot": [
+    214,
+    99
+   ],
+   "map": [
+    281,
+    198
+   ],
+   "mega": false,
+   "name": "Black Charizard",
+   "z": 1
+  },
+  {
+   "area": "StickySwampPath",
+   "bot": [
+    92,
+    82
+   ],
+   "map": [
+    159,
+    181
+   ],
+   "mega": false,
+   "name": "Dragalge",
+   "z": 1
+  },
+  {
+   "area": "HappyForest",
+   "bot": [
+    219,
+    -21
+   ],
+   "map": [
+    286,
+    78
+   ],
+   "mega": false,
+   "name": "Vileplume",
+   "z": 1
+  },
+  {
+   "area": "EerieForest",
+   "bot": [
+    76,
+    -40
+   ],
+   "map": [
+    143,
+    59
+   ],
+   "mega": true,
+   "name": "Mega Sableye",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    199,
+    -54
+   ],
+   "map": [
+    266,
+    45
+   ],
+   "mega": false,
+   "name": "Golem",
+   "z": 1
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    279,
+    476
+   ],
+   "mega": false,
+   "name": "Mamoswine",
+   "z": 2
+  },
+  {
+   "area": "SnowField",
+   "bot": null,
+   "map": [
+    205,
+    235
+   ],
+   "mega": false,
+   "name": "Froslass",
+   "z": 2
+  },
+  {
+   "area": "DriftingSavanna",
+   "bot": null,
+   "map": [
+    381,
+    68
+   ],
+   "mega": false,
+   "name": "Dodrio",
+   "z": 2
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    355,
+    244
+   ],
+   "mega": false,
+   "name": "Flygon",
+   "z": 3
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    151,
+    194
+   ],
+   "mega": false,
+   "name": "Rhyperior",
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    120,
+    185
+   ],
+   "mega": false,
+   "name": "Garchomp",
+   "z": 4
+  },
+  {
+   "area": "DreamWorld",
+   "bot": null,
+   "map": [
+    299,
+    113
+   ],
+   "mega": false,
+   "name": "Darkrai",
+   "z": 4
+  }
+ ],
+ "note": "Built by tools/build_source_data.py from World.dmm and the game guide. map = World.dmm tile; bot = trainer tile on layer 1. walkableFromTown: reachable on foot from Tiny Pueblo.",
+ "questGivers": [
+  {
+   "area": "HauntedMansion",
+   "automated": false,
+   "bot": [
+    350,
+    385
+   ],
+   "giver": "MegaGengar/After",
+   "map": [
+    417,
+    484
+   ],
+   "name": "Mega Gengar After",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "UnderWater2",
+   "automated": false,
+   "bot": [
+    -42,
+    380
+   ],
+   "giver": "Lapras",
+   "map": [
+    25,
+    479
+   ],
+   "name": "Lapras",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Azul",
+   "automated": false,
+   "bot": [
+    26,
+    379
+   ],
+   "giver": "Tentacruel",
+   "map": [
+    93,
+    478
+   ],
+   "name": "Tentacruel",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Azul",
+   "automated": false,
+   "bot": [
+    19,
+    371
+   ],
+   "giver": "Manaphy",
+   "map": [
+    86,
+    470
+   ],
+   "name": "Manaphy",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "automated": false,
+   "bot": [
+    255,
+    275
+   ],
+   "giver": "Arceus/After",
+   "map": [
+    322,
+    374
+   ],
+   "name": "Arceus After",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Ocean",
+   "automated": false,
+   "bot": [
+    -41,
+    223
+   ],
+   "giver": "Lapras",
+   "map": [
+    26,
+    322
+   ],
+   "name": "Lapras",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "area": "Ocean",
+   "automated": false,
+   "bot": [
+    -47,
+    221
+   ],
+   "giver": "Wailmer",
+   "map": [
+    20,
+    320
+   ],
+   "name": "Wailmer",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "area": "Glimmering",
+   "automated": false,
+   "bot": [
+    396,
+    204
+   ],
+   "giver": "MinerDunsparce",
+   "map": [
+    463,
+    303
+   ],
+   "name": "Miner Dunsparce",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "PerdidoCity",
+   "automated": false,
+   "bot": [
+    280,
+    199
+   ],
+   "giver": "DailySign",
+   "map": [
+    347,
+    298
+   ],
+   "name": "Daily Sign",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Glimmering",
+   "automated": false,
+   "bot": [
+    397,
+    196
+   ],
+   "giver": "MinerMachoke",
+   "map": [
+    464,
+    295
+   ],
+   "name": "Miner Machoke",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Glimmering",
+   "automated": false,
+   "bot": [
+    401,
+    178
+   ],
+   "giver": "Wailmer",
+   "map": [
+    468,
+    277
+   ],
+   "name": "Wailmer",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "DeadBackCamp",
+   "automated": false,
+   "bot": [
+    118,
+    151
+   ],
+   "giver": "Drapion",
+   "map": [
+    185,
+    250
+   ],
+   "name": "Drapion",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "DeadBackCamp",
+   "automated": false,
+   "bot": [
+    123,
+    147
+   ],
+   "giver": "Cresselia/Before",
+   "map": [
+    190,
+    246
+   ],
+   "name": "Cresselia Before",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "DeadBackCamp",
+   "automated": false,
+   "bot": [
+    120,
+    143
+   ],
+   "giver": "Cresselia/After",
+   "map": [
+    187,
+    242
+   ],
+   "name": "Cresselia After",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "Pueblito",
+   "automated": true,
+   "bot": [
+    3,
+    3
+   ],
+   "giver": "MayorLickylicky",
+   "map": [
+    70,
+    102
+   ],
+   "name": "Mayor Lickylicky",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "area": "Pueblito",
+   "automated": true,
+   "bot": [
+    0,
+    -7
+   ],
+   "giver": "Snorlax",
+   "map": [
+    67,
+    92
+   ],
+   "name": "Snorlax",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "area": "AguaVerde",
+   "automated": false,
+   "bot": [
+    325,
+    -51
+   ],
+   "giver": "MayorLudicolo",
+   "map": [
+    392,
+    48
+   ],
+   "name": "Mayor Ludicolo",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "AguaVerde",
+   "automated": false,
+   "bot": [
+    336,
+    -52
+   ],
+   "giver": "ScaredStarmie",
+   "map": [
+    403,
+    47
+   ],
+   "name": "Scared Starmie",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "NFBeach",
+   "automated": false,
+   "bot": [
+    381,
+    -66
+   ],
+   "giver": "MamaKingler",
+   "map": [
+    448,
+    33
+   ],
+   "name": "Mama Kingler",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "EerieSafeZone",
+   "automated": false,
+   "bot": [
+    124,
+    -73
+   ],
+   "giver": "Cresselia/After",
+   "map": [
+    191,
+    26
+   ],
+   "name": "Cresselia After",
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "area": "GreenHill",
+   "automated": false,
+   "bot": null,
+   "giver": "Celebi",
+   "map": [
+    390,
+    450
+   ],
+   "name": "Celebi",
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "area": "WhiteSnowPass",
+   "automated": false,
+   "bot": null,
+   "giver": "Abomasnow",
+   "map": [
+    351,
+    288
+   ],
+   "name": "Abomasnow",
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "area": "PatchyTown",
+   "automated": false,
+   "bot": null,
+   "giver": "Primeape",
+   "map": [
+    228,
+    69
+   ],
+   "name": "Primeape",
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "area": "DriftingSavanna",
+   "automated": false,
+   "bot": null,
+   "giver": "Pidgeot/Before",
+   "map": [
+    386,
+    67
+   ],
+   "name": "Pidgeot Before",
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "area": "PatchyTown",
+   "automated": false,
+   "bot": null,
+   "giver": "Dunsparce",
+   "map": [
+    239,
+    45
+   ],
+   "name": "Dunsparce",
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "area": "PatchyTown",
+   "automated": false,
+   "bot": null,
+   "giver": "Pidgeot/After",
+   "map": [
+    242,
+    45
+   ],
+   "name": "Pidgeot After",
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "area": "DryDryDunes",
+   "automated": false,
+   "bot": null,
+   "giver": "Pidgeot/After/Desert",
+   "map": [
+    27,
+    483
+   ],
+   "name": "Pidgeot After Desert",
+   "walkableFromTown": false,
+   "z": 3
+  },
+  {
+   "area": "DryDryDunes",
+   "automated": false,
+   "bot": null,
+   "giver": "Pidgeot/After/Desert",
+   "map": [
+    25,
+    467
+   ],
+   "name": "Pidgeot After Desert",
+   "walkableFromTown": false,
+   "z": 3
+  },
+  {
+   "area": "AlFresco",
+   "automated": false,
+   "bot": null,
+   "giver": "Armaldo",
+   "map": [
+    148,
+    380
+   ],
+   "name": "Armaldo",
+   "walkableFromTown": false,
+   "z": 3
+  },
+  {
+   "area": "AlFresco",
+   "automated": false,
+   "bot": null,
+   "giver": "DugtrioTrio",
+   "map": [
+    159,
+    367
+   ],
+   "name": "Dugtrio Trio",
+   "walkableFromTown": false,
+   "z": 3
+  },
+  {
+   "area": "DreamWorld",
+   "automated": false,
+   "bot": null,
+   "giver": "MegaGengar/After/Dream",
+   "map": [
+    241,
+    18
+   ],
+   "name": "Mega Gengar After Dream",
+   "walkableFromTown": false,
+   "z": 4
+  }
+ ],
+ "services": {
+  "Announcer": [
+   {
+    "area": "Dojo",
+    "bot": [
+     249,
+     277
+    ],
+    "map": [
+     316,
+     376
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "Chansey": [
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     272,
+     216
+    ],
+    "map": [
+     339,
+     315
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     273,
+     216
+    ],
+    "map": [
+     340,
+     315
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     121,
+     147
+    ],
+    "map": [
+     188,
+     246
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     122,
+     147
+    ],
+    "map": [
+     189,
+     246
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     340,
+     285
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     341,
+     285
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     234,
+     57
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     235,
+     57
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     154,
+     381
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     155,
+     381
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     154,
+     380
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     155,
+     380
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Dojo Master": [
+   {
+    "area": "Dojo",
+    "bot": [
+     255,
+     280
+    ],
+    "map": [
+     322,
+     379
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "Drowzee City": [
+   {
+    "area": "Azul",
+    "bot": [
+     22,
+     357
+    ],
+    "map": [
+     89,
+     456
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     408,
+     186
+    ],
+    "map": [
+     475,
+     285
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     111,
+     157
+    ],
+    "map": [
+     178,
+     256
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     -5,
+     6
+    ],
+    "map": [
+     62,
+     105
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     339,
+     -62
+    ],
+    "map": [
+     406,
+     37
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     334,
+     286
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     221,
+     60
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     167,
+     372
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Duskull": [
+   {
+    "area": "Azul",
+    "bot": [
+     19,
+     363
+    ],
+    "map": [
+     86,
+     462
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     267,
+     205
+    ],
+    "map": [
+     334,
+     304
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     403,
+     199
+    ],
+    "map": [
+     470,
+     298
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     125,
+     153
+    ],
+    "map": [
+     192,
+     252
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     8,
+     6
+    ],
+    "map": [
+     75,
+     105
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     334,
+     -57
+    ],
+    "map": [
+     401,
+     42
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     340,
+     274
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     231,
+     66
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     147,
+     375
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Egg Shop": [
+   {
+    "area": "Dojo",
+    "bot": [
+     258,
+     284
+    ],
+    "map": [
+     325,
+     383
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "Happiny": [
+   {
+    "area": "Azul",
+    "bot": [
+     11,
+     375
+    ],
+    "map": [
+     78,
+     474
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Azul",
+    "bot": [
+     12,
+     375
+    ],
+    "map": [
+     79,
+     474
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     400,
+     200
+    ],
+    "map": [
+     467,
+     299
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     401,
+     200
+    ],
+    "map": [
+     468,
+     299
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     400,
+     199
+    ],
+    "map": [
+     467,
+     298
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     401,
+     199
+    ],
+    "map": [
+     468,
+     298
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     -1,
+     1
+    ],
+    "map": [
+     66,
+     100
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     0,
+     1
+    ],
+    "map": [
+     67,
+     100
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     324,
+     -45
+    ],
+    "map": [
+     391,
+     54
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     325,
+     -45
+    ],
+    "map": [
+     392,
+     54
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "IVEV Vendor": [
+   {
+    "area": "Dojo",
+    "bot": [
+     252,
+     284
+    ],
+    "map": [
+     319,
+     383
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "Incubator": [
+   {
+    "area": "Azul",
+    "bot": [
+     24,
+     368
+    ],
+    "map": [
+     91,
+     467
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     396,
+     186
+    ],
+    "map": [
+     463,
+     285
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     111,
+     152
+    ],
+    "map": [
+     178,
+     251
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     -3,
+     1
+    ],
+    "map": [
+     64,
+     100
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     322,
+     -42
+    ],
+    "map": [
+     389,
+     57
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     337,
+     290
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     232,
+     57
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     154,
+     368
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Kangaskhan": [
+   {
+    "area": "Azul",
+    "bot": [
+     22,
+     375
+    ],
+    "map": [
+     89,
+     474
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Azul",
+    "bot": [
+     23,
+     375
+    ],
+    "map": [
+     90,
+     474
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Azul",
+    "bot": [
+     24,
+     375
+    ],
+    "map": [
+     91,
+     474
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     274,
+     208
+    ],
+    "map": [
+     341,
+     307
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     275,
+     208
+    ],
+    "map": [
+     342,
+     307
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     276,
+     208
+    ],
+    "map": [
+     343,
+     307
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     406,
+     199
+    ],
+    "map": [
+     473,
+     298
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     407,
+     199
+    ],
+    "map": [
+     474,
+     298
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     408,
+     199
+    ],
+    "map": [
+     475,
+     298
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     406,
+     198
+    ],
+    "map": [
+     473,
+     297
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     407,
+     198
+    ],
+    "map": [
+     474,
+     297
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     408,
+     198
+    ],
+    "map": [
+     475,
+     297
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     121,
+     153
+    ],
+    "map": [
+     188,
+     252
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     122,
+     153
+    ],
+    "map": [
+     189,
+     252
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     123,
+     153
+    ],
+    "map": [
+     190,
+     252
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     7,
+     2
+    ],
+    "map": [
+     74,
+     101
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     8,
+     2
+    ],
+    "map": [
+     75,
+     101
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     9,
+     2
+    ],
+    "map": [
+     76,
+     101
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     329,
+     -57
+    ],
+    "map": [
+     396,
+     42
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     330,
+     -57
+    ],
+    "map": [
+     397,
+     42
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     331,
+     -57
+    ],
+    "map": [
+     398,
+     42
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     339,
+     278
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     340,
+     278
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     341,
+     278
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     234,
+     66
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     235,
+     66
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     236,
+     66
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     143,
+     376
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     144,
+     376
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     145,
+     376
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     143,
+     375
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     144,
+     375
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     145,
+     375
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Kecleon": [
+   {
+    "area": "Azul",
+    "bot": [
+     16,
+     376
+    ],
+    "map": [
+     83,
+     475
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Azul",
+    "bot": [
+     17,
+     376
+    ],
+    "map": [
+     84,
+     475
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     280,
+     207
+    ],
+    "map": [
+     347,
+     306
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     281,
+     207
+    ],
+    "map": [
+     348,
+     306
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     407,
+     194
+    ],
+    "map": [
+     474,
+     293
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     408,
+     194
+    ],
+    "map": [
+     475,
+     293
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     114,
+     158
+    ],
+    "map": [
+     181,
+     257
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     115,
+     158
+    ],
+    "map": [
+     182,
+     257
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     4,
+     -5
+    ],
+    "map": [
+     71,
+     94
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     5,
+     -5
+    ],
+    "map": [
+     72,
+     94
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     319,
+     -51
+    ],
+    "map": [
+     386,
+     48
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     320,
+     -51
+    ],
+    "map": [
+     387,
+     48
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     347,
+     279
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     348,
+     279
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     225,
+     67
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     226,
+     67
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     162,
+     380
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     163,
+     380
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Lapras": [
+   {
+    "area": "Ocean",
+    "bot": [
+     396,
+     -58
+    ],
+    "map": [
+     463,
+     41
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "Move Fixer": [
+   {
+    "area": "Azul",
+    "bot": [
+     26,
+     363
+    ],
+    "map": [
+     93,
+     462
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     263,
+     214
+    ],
+    "map": [
+     330,
+     313
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     392,
+     202
+    ],
+    "map": [
+     459,
+     301
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     115,
+     148
+    ],
+    "map": [
+     182,
+     247
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     15,
+     5
+    ],
+    "map": [
+     82,
+     104
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     328,
+     -44
+    ],
+    "map": [
+     395,
+     55
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     353,
+     278
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     237,
+     51
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     153,
+     365
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Move Tutor": [
+   {
+    "area": "Azul",
+    "bot": [
+     23,
+     363
+    ],
+    "map": [
+     90,
+     462
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     262,
+     208
+    ],
+    "map": [
+     329,
+     307
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     400,
+     193
+    ],
+    "map": [
+     467,
+     292
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     126,
+     149
+    ],
+    "map": [
+     193,
+     248
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     -5,
+     -5
+    ],
+    "map": [
+     62,
+     94
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     319,
+     -48
+    ],
+    "map": [
+     386,
+     51
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     351,
+     278
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     245,
+     53
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     167,
+     377
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Returner": [
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     267,
+     196
+    ],
+    "map": [
+     334,
+     295
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "TM Shop": [
+   {
+    "area": "Dojo",
+    "bot": [
+     262,
+     280
+    ],
+    "map": [
+     329,
+     379
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ],
+  "Teleporter": [
+   {
+    "area": "Azul",
+    "bot": [
+     14,
+     369
+    ],
+    "map": [
+     81,
+     468
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Glimmering",
+    "bot": [
+     398,
+     186
+    ],
+    "map": [
+     465,
+     285
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "DeadBackCamp",
+    "bot": [
+     126,
+     144
+    ],
+    "map": [
+     193,
+     243
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "VolcanoSafeZone",
+    "bot": [
+     303,
+     121
+    ],
+    "map": [
+     370,
+     220
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "Pueblito",
+    "bot": [
+     15,
+     0
+    ],
+    "map": [
+     82,
+     99
+    ],
+    "walkableFromTown": true,
+    "z": 1
+   },
+   {
+    "area": "AguaVerde",
+    "bot": [
+     319,
+     -44
+    ],
+    "map": [
+     386,
+     55
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "EerieSafeZone",
+    "bot": [
+     124,
+     -72
+    ],
+    "map": [
+     191,
+     27
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   },
+   {
+    "area": "WhiteSnowPass",
+    "bot": null,
+    "map": [
+     351,
+     284
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "PatchyTown",
+    "bot": null,
+    "map": [
+     240,
+     60
+    ],
+    "walkableFromTown": false,
+    "z": 2
+   },
+   {
+    "area": "AlFresco",
+    "bot": null,
+    "map": [
+     156,
+     365
+    ],
+    "walkableFromTown": false,
+    "z": 3
+   }
+  ],
+  "Witch Jynx": [
+   {
+    "area": "PerdidoCity",
+    "bot": [
+     257,
+     225
+    ],
+    "map": [
+     324,
+     324
+    ],
+    "walkableFromTown": false,
+    "z": 1
+   }
+  ]
+ },
+ "warps": [
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    385,
+    385
+   ],
+   "map": [
+    452,
+    484
+   ],
+   "name": "Exit/Mansion26",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    387,
+    385
+   ],
+   "map": [
+    454,
+    484
+   ],
+   "name": "Entrance/Mansion25",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    293,
+    365
+   ],
+   "map": [
+    360,
+    464
+   ],
+   "name": "Entrance/NextFloor",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    293,
+    364
+   ],
+   "map": [
+    360,
+    463
+   ],
+   "name": "Entrance/NextFloor",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    294,
+    364
+   ],
+   "map": [
+    361,
+    463
+   ],
+   "name": "Entrance/NextFloor",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    382,
+    364
+   ],
+   "map": [
+    449,
+    463
+   ],
+   "name": "Exit/BaseFloor",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    383,
+    364
+   ],
+   "map": [
+    450,
+    463
+   ],
+   "name": "Exit/BaseFloor",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    292,
+    345
+   ],
+   "map": [
+    359,
+    444
+   ],
+   "name": "Exit/LeaveMansion",
+   "pairedTile": {
+    "map": [
+     142,
+     62
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMansion",
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    293,
+    345
+   ],
+   "map": [
+    360,
+    444
+   ],
+   "name": "Exit/LeaveMansion",
+   "pairedTile": {
+    "map": [
+     142,
+     62
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMansion",
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    294,
+    345
+   ],
+   "map": [
+    361,
+    444
+   ],
+   "name": "Exit/LeaveMansion",
+   "pairedTile": {
+    "map": [
+     142,
+     62
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMansion",
+   "z": 1
+  },
+  {
+   "area": "HauntedMansion",
+   "bot": [
+    295,
+    345
+   ],
+   "map": [
+    362,
+    444
+   ],
+   "name": "Exit/LeaveMansion",
+   "pairedTile": {
+    "map": [
+     142,
+     62
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMansion",
+   "z": 1
+  },
+  {
+   "area": "PaludeNera",
+   "bot": [
+    192,
+    316
+   ],
+   "map": [
+    259,
+    415
+   ],
+   "name": "Exit/LeaveSwamp",
+   "pairedTile": {
+    "map": [
+     440,
+     18
+    ],
+    "z": 3
+   },
+   "pairedWith": "Entrance/ToSwamp",
+   "z": 1
+  },
+  {
+   "area": "PaludeNera",
+   "bot": [
+    192,
+    315
+   ],
+   "map": [
+    259,
+    414
+   ],
+   "name": "Exit/LeaveSwamp",
+   "pairedTile": {
+    "map": [
+     440,
+     18
+    ],
+    "z": 3
+   },
+   "pairedWith": "Entrance/ToSwamp",
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    252,
+    270
+   ],
+   "map": [
+    319,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    253,
+    270
+   ],
+   "map": [
+    320,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    254,
+    270
+   ],
+   "map": [
+    321,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    255,
+    270
+   ],
+   "map": [
+    322,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    256,
+    270
+   ],
+   "map": [
+    323,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    257,
+    270
+   ],
+   "map": [
+    324,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "Dojo",
+   "bot": [
+    258,
+    270
+   ],
+   "map": [
+    325,
+    369
+   ],
+   "name": "Exit/Dojo",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "CrystalCave",
+   "bot": [
+    405,
+    257
+   ],
+   "map": [
+    472,
+    356
+   ],
+   "name": "Cave/Up",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "CrystalCave",
+   "bot": [
+    405,
+    257
+   ],
+   "map": [
+    472,
+    356
+   ],
+   "name": "Exit/LeaveGCave",
+   "pairedTile": {
+    "map": [
+     447,
+     31
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToGCave",
+   "z": 1
+  },
+  {
+   "area": "area",
+   "bot": [
+    211,
+    99
+   ],
+   "map": [
+    278,
+    198
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "area",
+   "bot": [
+    211,
+    99
+   ],
+   "map": [
+    278,
+    198
+   ],
+   "name": "Entrance/VolcanoToSnow",
+   "pairedTile": {
+    "map": [
+     41,
+     253
+    ],
+    "z": 2
+   },
+   "pairedWith": "Exit/SnowToVolcano",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    398,
+    53
+   ],
+   "map": [
+    465,
+    152
+   ],
+   "name": "Exit/LeaveMountainRoad",
+   "pairedTile": {
+    "map": [
+     262,
+     46
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    398,
+    52
+   ],
+   "map": [
+    465,
+    151
+   ],
+   "name": "Exit/LeaveMountainRoad",
+   "pairedTile": {
+    "map": [
+     262,
+     46
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    398,
+    51
+   ],
+   "map": [
+    465,
+    150
+   ],
+   "name": "Exit/LeaveMountainRoad",
+   "pairedTile": {
+    "map": [
+     262,
+     46
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    398,
+    50
+   ],
+   "map": [
+    465,
+    149
+   ],
+   "name": "Exit/LeaveMountainRoad",
+   "pairedTile": {
+    "map": [
+     262,
+     46
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/ToMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "EerieForest",
+   "bot": [
+    75,
+    -37
+   ],
+   "map": [
+    142,
+    62
+   ],
+   "name": "Entrance/ToMansion",
+   "pairedTile": {
+    "map": [
+     359,
+     444
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveMansion",
+   "z": 1
+  },
+  {
+   "area": "EerieForest",
+   "bot": [
+    76,
+    -37
+   ],
+   "map": [
+    143,
+    62
+   ],
+   "name": "Entrance/ToMansion",
+   "pairedTile": {
+    "map": [
+     359,
+     444
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveMansion",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    195,
+    -53
+   ],
+   "map": [
+    262,
+    46
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    195,
+    -53
+   ],
+   "map": [
+    262,
+    46
+   ],
+   "name": "Entrance/ToMountainRoad",
+   "pairedTile": {
+    "map": [
+     465,
+     152
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    195,
+    -54
+   ],
+   "map": [
+    262,
+    45
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    195,
+    -54
+   ],
+   "map": [
+    262,
+    45
+   ],
+   "name": "Entrance/ToMountainRoad",
+   "pairedTile": {
+    "map": [
+     465,
+     152
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    195,
+    -55
+   ],
+   "map": [
+    262,
+    44
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "MountainRoad",
+   "bot": [
+    195,
+    -55
+   ],
+   "map": [
+    262,
+    44
+   ],
+   "name": "Entrance/ToMountainRoad",
+   "pairedTile": {
+    "map": [
+     465,
+     152
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveMountainRoad",
+   "z": 1
+  },
+  {
+   "area": "NFBeach",
+   "bot": [
+    380,
+    -68
+   ],
+   "map": [
+    447,
+    31
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 1
+  },
+  {
+   "area": "NFBeach",
+   "bot": [
+    380,
+    -68
+   ],
+   "map": [
+    447,
+    31
+   ],
+   "name": "Entrance/ToGCave",
+   "pairedTile": {
+    "map": [
+     472,
+     356
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveGCave",
+   "z": 1
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    288,
+    474
+   ],
+   "name": "Cave/LightUp",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 2
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    289,
+    474
+   ],
+   "name": "Entrance/ToGreenHill",
+   "pairedTile": {
+    "map": [
+     320,
+     450
+    ],
+    "z": 2
+   },
+   "pairedWith": "Exit/LeaveGreenHill",
+   "z": 2
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    288,
+    473
+   ],
+   "name": "Cave/LightUp",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 2
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    289,
+    473
+   ],
+   "name": "Entrance/ToGreenHill",
+   "pairedTile": {
+    "map": [
+     320,
+     450
+    ],
+    "z": 2
+   },
+   "pairedWith": "Exit/LeaveGreenHill",
+   "z": 2
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    218,
+    463
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 2
+  },
+  {
+   "area": "SnowCave",
+   "bot": null,
+   "map": [
+    218,
+    463
+   ],
+   "name": "Exit/LeaveIceCave",
+   "pairedTile": {
+    "map": [
+     313,
+     384
+    ],
+    "z": 2
+   },
+   "pairedWith": "Entrance/ToIceCave",
+   "z": 2
+  },
+  {
+   "area": "GreenHill",
+   "bot": null,
+   "map": [
+    320,
+    450
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 2
+  },
+  {
+   "area": "GreenHill",
+   "bot": null,
+   "map": [
+    320,
+    450
+   ],
+   "name": "Exit/LeaveGreenHill",
+   "pairedTile": {
+    "map": [
+     289,
+     474
+    ],
+    "z": 2
+   },
+   "pairedWith": "Entrance/ToGreenHill",
+   "z": 2
+  },
+  {
+   "area": "area",
+   "bot": null,
+   "map": [
+    313,
+    384
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 2
+  },
+  {
+   "area": "area",
+   "bot": null,
+   "map": [
+    313,
+    384
+   ],
+   "name": "Entrance/ToIceCave",
+   "pairedTile": {
+    "map": [
+     218,
+     463
+    ],
+    "z": 2
+   },
+   "pairedWith": "Exit/LeaveIceCave",
+   "z": 2
+  },
+  {
+   "area": "SnowField",
+   "bot": null,
+   "map": [
+    41,
+    253
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 2
+  },
+  {
+   "area": "SnowField",
+   "bot": null,
+   "map": [
+    41,
+    253
+   ],
+   "name": "Exit/SnowToVolcano",
+   "pairedTile": {
+    "map": [
+     278,
+     198
+    ],
+    "z": 1
+   },
+   "pairedWith": "Entrance/VolcanoToSnow",
+   "z": 2
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    198,
+    148
+   ],
+   "name": "Cave/Up",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 3
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    198,
+    148
+   ],
+   "name": "Entrance/ToMausoleum",
+   "pairedTile": {
+    "map": [
+     52,
+     33
+    ],
+    "z": 4
+   },
+   "pairedWith": "Exit/LeaveMausoleum",
+   "z": 3
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    199,
+    148
+   ],
+   "name": "Cave/Up",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 3
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    199,
+    148
+   ],
+   "name": "Entrance/ToMausoleum",
+   "pairedTile": {
+    "map": [
+     52,
+     33
+    ],
+    "z": 4
+   },
+   "pairedWith": "Exit/LeaveMausoleum",
+   "z": 3
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    440,
+    18
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 3
+  },
+  {
+   "area": "DryDryDunes",
+   "bot": null,
+   "map": [
+    440,
+    18
+   ],
+   "name": "Entrance/ToSwamp",
+   "pairedTile": {
+    "map": [
+     259,
+     415
+    ],
+    "z": 1
+   },
+   "pairedWith": "Exit/LeaveSwamp",
+   "z": 3
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    45,
+    203
+   ],
+   "name": "Caves/Maus3to2",
+   "pairedTile": {
+    "map": [
+     111,
+     139
+    ],
+    "z": 4
+   },
+   "pairedWith": "Caves/Maus2to3",
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    46,
+    203
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    46,
+    203
+   ],
+   "name": "Caves/Maus3to2",
+   "pairedTile": {
+    "map": [
+     111,
+     139
+    ],
+    "z": 4
+   },
+   "pairedWith": "Caves/Maus2to3",
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    52,
+    139
+   ],
+   "name": "Caves/Maus2to1",
+   "pairedTile": {
+    "map": [
+     171,
+     56
+    ],
+    "z": 4
+   },
+   "pairedWith": "Caves/Maus1to2",
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    111,
+    139
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    111,
+    139
+   ],
+   "name": "Caves/Maus2to3",
+   "pairedTile": {
+    "map": [
+     45,
+     203
+    ],
+    "z": 4
+   },
+   "pairedWith": "Caves/Maus3to2",
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    171,
+    56
+   ],
+   "name": "Caves/Maus1to2",
+   "pairedTile": {
+    "map": [
+     52,
+     139
+    ],
+    "z": 4
+   },
+   "pairedWith": "Caves/Maus2to1",
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    52,
+    33
+   ],
+   "name": "Cave",
+   "pairedTile": null,
+   "pairedWith": null,
+   "z": 4
+  },
+  {
+   "area": "Mausoleum",
+   "bot": null,
+   "map": [
+    52,
+    33
+   ],
+   "name": "Exit/LeaveMausoleum",
+   "pairedTile": {
+    "map": [
+     198,
+     148
+    ],
+    "z": 3
+   },
+   "pairedWith": "Entrance/ToMausoleum",
+   "z": 4
+  }
+ ],
+ "zones": [
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Gyarados",
+    "Milotic"
+   ],
+   "centre": [
+    31,
+    44
+   ],
+   "centreBot": [
+    -36,
+    -55
+   ],
+   "drops": "Stone: King's Rock / Armor: Normal Set | Berry: Oran / Craft: Tail Fin, Crown",
+   "levelRange": [
+    1,
+    1
+   ],
+   "mapArea": "Beach",
+   "name": "Karp Cove",
+   "rare": [
+    "Feebas"
+   ],
+   "spawner": "KarpCove",
+   "spawners": 6,
+   "spawns": [],
+   "trainerArea": "kove",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Raticate"
+   ],
+   "centre": [
+    60,
+    115
+   ],
+   "centreBot": [
+    -7,
+    16
+   ],
+   "drops": "Stone: Happiness / Armor: Normal Set | Berry: Chesto / Craft: Whiskers, Small Poop",
+   "levelRange": [
+    1,
+    3
+   ],
+   "mapArea": "Plains1",
+   "name": "Mellow Meadow",
+   "rare": [
+    "Bidoof"
+   ],
+   "spawner": "MellowMeadow",
+   "spawners": 10,
+   "spawns": [
+    "Ratatta",
+    "Sentret",
+    "Zigzagoon"
+   ],
+   "trainerArea": "meadow",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "boss": "20 lv, Beedrill",
+   "bossSpawns": [
+    "Vespiquen"
+   ],
+   "centre": [
+    77,
+    203
+   ],
+   "centreBot": [
+    10,
+    104
+   ],
+   "drops": "Stone: Leafstone / Armor: Funky Set | Berry: Pecha / Craft: Web, Stinger",
+   "levelRange": [
+    5,
+    7
+   ],
+   "mapArea": "Forest",
+   "name": "Bug Bite Forest",
+   "rare": [
+    "Yanma",
+    "Combee"
+   ],
+   "spawner": "BugBiteForest",
+   "spawners": 68,
+   "spawns": [
+    "Weedle",
+    "Paras",
+    "Wurmple",
+    "Nincada",
+    "Kricketot",
+    "Ledyba"
+   ],
+   "trainerArea": "forest",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Pidgeot",
+    "Staraptor"
+   ],
+   "centre": [
+    57,
+    307
+   ],
+   "centreBot": [
+    -10,
+    208
+   ],
+   "drops": "Stone: Ribbon / Armor: Funky Set | Berry: Oran / Craft: Beak, Feathers",
+   "levelRange": [
+    7,
+    9
+   ],
+   "mapArea": "Plains2",
+   "name": "Blue Nest Pass",
+   "rare": [
+    "Chatot"
+   ],
+   "spawner": "BlueNestPass",
+   "spawners": 22,
+   "spawns": [
+    "Pidgey",
+    "HootHoot",
+    "Starly",
+    "Butterfree"
+   ],
+   "trainerArea": "pass",
+   "walkableFromTown": true,
+   "z": 1
+  },
+  {
+   "boss": "30 lv, Steelix",
+   "bossSpawns": [
+    "Machamp",
+    "Aggron",
+    "Magnezone"
+   ],
+   "centre": [
+    421,
+    287
+   ],
+   "centreBot": [
+    354,
+    188
+   ],
+   "drops": "Stone: Moonstone,Shinystone / Armor: Wooden Set | Berry: Oran / Craft: Pearl, Shard",
+   "levelRange": [
+    8,
+    20
+   ],
+   "mapArea": "CrystalCave",
+   "name": "Glimmering Cave",
+   "rare": [
+    "Whismur",
+    "Aron"
+   ],
+   "spawner": "GlimmeringCave",
+   "spawners": 63,
+   "spawns": [
+    "Magnemite",
+    "Machop",
+    "Tyrogue",
+    "Riolu",
+    "Cleffa"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Kingdra"
+   ],
+   "centre": [
+    52,
+    471
+   ],
+   "centreBot": [
+    -15,
+    372
+   ],
+   "drops": "Stone: DeepSeaScale,DeepSeaTooth / Armor: Fancy Set | Berry: Oran / Craft: Top Fin, Side Fin",
+   "levelRange": [
+    8,
+    13
+   ],
+   "mapArea": "UnderWater2",
+   "name": "Raging Caelum",
+   "rare": [
+    "Relicanth"
+   ],
+   "spawner": "RagingCaelum",
+   "spawners": 15,
+   "spawns": [
+    "Corsola",
+    "Remoraid",
+    "Mantyke",
+    "Clamperl",
+    "Horsea",
+    "Goldeen"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "30 lv, Gyarados",
+   "bossSpawns": [
+    "Tentacruel",
+    "Sharpedo"
+   ],
+   "centre": [
+    149,
+    440
+   ],
+   "centreBot": [
+    82,
+    341
+   ],
+   "drops": "Stone: Waterstone,DragonScale / Armor: Fancy Set | Berry: Cheri / Craft: Top Fin, Side Fin",
+   "levelRange": [
+    12,
+    20
+   ],
+   "mapArea": "UnderWater",
+   "name": "Coral Reef",
+   "rare": [],
+   "spawner": "CoralReef",
+   "spawners": 93,
+   "spawns": [
+    "Carvanha",
+    "Chinchou",
+    "Qwilfish",
+    "Marill",
+    "Tentacool",
+    "Shellos"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Blastoise",
+    "Starmie",
+    "Feraligatr"
+   ],
+   "centre": [
+    401,
+    51
+   ],
+   "centreBot": [
+    334,
+    -48
+   ],
+   "drops": "Stone: Sunstone / Armor: Chainmail Set | Berry: Sitrus / Craft: Claw, PebblePoop",
+   "levelRange": [
+    27,
+    29
+   ],
+   "mapArea": "NFBeach",
+   "name": "Pinchin Sands",
+   "rare": [
+    "Totodile"
+   ],
+   "spawner": "PinchinSands",
+   "spawners": 33,
+   "spawns": [
+    "Squirtle",
+    "Wartortle",
+    "Staryu",
+    "Wingull",
+    "Krabby",
+    "Corphish"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "45 lv, Vileplume & Bellossom",
+   "bossSpawns": [
+    "Venusaur",
+    "Meganium",
+    "Scizor"
+   ],
+   "centre": [
+    306,
+    61
+   ],
+   "centreBot": [
+    239,
+    -38
+   ],
+   "drops": "Stone: Mossy Shard / Armor: Chainmail Set | Berry: Pecha / Craft: Leaf, Mushrooms",
+   "levelRange": [
+    30,
+    35
+   ],
+   "mapArea": "HappyForest",
+   "name": "Happy Forest",
+   "rare": [
+    "Chikorita",
+    "Sudowoodo"
+   ],
+   "spawner": "HappyForest",
+   "spawners": 64,
+   "spawns": [
+    "Ivysaur",
+    "Pachirisu",
+    "Vigoroth",
+    "Gloom",
+    "Scyther",
+    "Heracross",
+    "Cherrim",
+    "Chansey"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "40 lv, Golem",
+   "bossSpawns": [
+    "Steelix",
+    "Tyranitar",
+    "Camerupt",
+    "Groudon"
+   ],
+   "centre": [
+    414,
+    173
+   ],
+   "centreBot": [
+    347,
+    74
+   ],
+   "drops": "Stone: Dawnstone / Armor: Mage Set | Berry: Sitrus / Craft: Small Rock, Small Bone",
+   "levelRange": [
+    38,
+    41
+   ],
+   "mapArea": "MountainRoad",
+   "name": "Gravel Mountain",
+   "rare": [
+    "Larvitar"
+   ],
+   "spawner": "GravelMountain",
+   "spawners": 81,
+   "spawns": [
+    "Onix",
+    "Phanpy",
+    "Donphan",
+    "Geodude",
+    "Graveler",
+    "Munchlax",
+    "Kangaskhan"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "60 lv, Charizard",
+   "bossSpawns": [
+    "Charizard",
+    "Entei",
+    "Magmortar"
+   ],
+   "centre": [
+    331,
+    189
+   ],
+   "centreBot": [
+    264,
+    90
+   ],
+   "drops": "Stone: Firestone / Armor: Mage Set | Berry: Rawst / Craft: Warm Pelt, Hard Scale",
+   "levelRange": [
+    44,
+    49
+   ],
+   "mapArea": "Volcano",
+   "name": "Pompentei Volcano",
+   "rare": [
+    "Cyndaquil"
+   ],
+   "spawner": "PompenteiVolcano",
+   "spawners": 115,
+   "spawns": [
+    "Charmander",
+    "Charmeleon",
+    "Torkoal",
+    "Numel",
+    "Magmar",
+    "Slugma",
+    "Magcargo",
+    "Houndoom"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "65 lv, Froslass & Glalie",
+   "bossSpawns": [
+    "Empoleon"
+   ],
+   "centre": [
+    221,
+    253
+   ],
+   "centreBot": null,
+   "drops": "Stone: Up-Grade / Armor: Iron Set | Berry: Aspear / Craft: Cold Pelt, Soft Scale",
+   "levelRange": [
+    50,
+    56
+   ],
+   "mapArea": "SnowField",
+   "name": "Blizzard Valley",
+   "rare": [
+    "Abomasnow"
+   ],
+   "spawner": "BlizzardValley",
+   "spawners": 475,
+   "spawns": [
+    "Absol",
+    "Stantler",
+    "Delibird",
+    "Granbull",
+    "Snorunt",
+    "Piplup",
+    "Prinplup"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "boss": "70 lv, Mamoswine",
+   "bossSpawns": [
+    "Suicune",
+    "Walrein"
+   ],
+   "centre": [
+    257,
+    432
+   ],
+   "centreBot": null,
+   "drops": "Stone: Frozen Shard / Armor: Iron Set | Berry: Aspear / Craft: Cold Pelt, Soft Scale",
+   "levelRange": [
+    58,
+    64
+   ],
+   "mapArea": "SnowCave",
+   "name": "Icicle Cave",
+   "rare": [
+    "Glaceon"
+   ],
+   "spawner": "IcicleCave",
+   "spawners": 66,
+   "spawns": [
+    "Jynx",
+    "Crobat",
+    "Golbat",
+    "Piloswine",
+    "Ursaring",
+    "Mawile",
+    "Weavile",
+    "Spheal",
+    "Sealeo"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Primeape",
+    "Arcanine"
+   ],
+   "centre": [
+    197,
+    87
+   ],
+   "centreBot": null,
+   "drops": "Stone: Electrizer / Armor: Brass Set | Berry: Cheri / Craft: Electric Sac, Big Feather",
+   "levelRange": [
+    64,
+    68
+   ],
+   "mapArea": "StealthZone",
+   "name": "Stealth Zone",
+   "rare": [
+    "Growlithe"
+   ],
+   "spawner": "StealthZone",
+   "spawners": 33,
+   "spawns": [
+    "Manectric",
+    "Mankey",
+    "Lopunny",
+    "Ninetales",
+    "Hariyama",
+    "Doduo",
+    "Rapidash",
+    "Electabuzz"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "boss": "75 lv, Dodrio",
+   "bossSpawns": [
+    "Raikou",
+    "Torterra"
+   ],
+   "centre": [
+    309,
+    47
+   ],
+   "centreBot": null,
+   "drops": "Stone: Thunderstone / Armor: Brass Set | Berry: Cheri / Craft: Electric Sac, Big Feather",
+   "levelRange": [
+    68,
+    72
+   ],
+   "mapArea": "DriftingSavanna",
+   "name": "Drifting Savanna",
+   "rare": [
+    "Grotle"
+   ],
+   "spawner": "DriftingSavanna",
+   "spawners": 42,
+   "spawns": [
+    "Luxray",
+    "Fearow",
+    "Miltank",
+    "Mightyena",
+    "Minun",
+    "Tauros",
+    "Ampharos",
+    "Raichu",
+    "Electrode",
+    "Plusle"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 2
+  },
+  {
+   "boss": "80 lv, Flygon",
+   "bossSpawns": [
+    "Zapdos",
+    "Blaziken",
+    "Infernape"
+   ],
+   "centre": [
+    230,
+    272
+   ],
+   "centreBot": null,
+   "drops": "Stone: Magmortizer / Armor: Silver Set | Berry: Rawst / Craft: Medium Bone, Leather",
+   "levelRange": [
+    72,
+    75
+   ],
+   "mapArea": "DryDryDunes",
+   "name": "Dry Dry Dunes",
+   "rare": [
+    "Monferno",
+    "Combusken"
+   ],
+   "spawner": "DryDryDunes",
+   "spawners": 701,
+   "spawns": [
+    "Cacturne",
+    "Shuckle",
+    "Dunsparce",
+    "Hippodown",
+    "Kecleon"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 3
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Bronzong"
+   ],
+   "centre": [
+    113,
+    55
+   ],
+   "centreBot": null,
+   "drops": "Stone: Metal Coat / Armor: Silver Set | Berry: Sitrus / Craft: Spike, Large Bone",
+   "levelRange": [
+    75,
+    80
+   ],
+   "mapArea": "Mausoleum",
+   "name": "Deserted Mausoleum 1st Floor",
+   "rare": [
+    "Rampardos",
+    "Bastiodon"
+   ],
+   "spawner": "Mausoleum1",
+   "spawners": 84,
+   "spawns": [
+    "Omastar",
+    "Sandslash",
+    "Kabutops",
+    "Bronzor",
+    "Pinsir",
+    "Solrock",
+    "Armaldo"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 4
+  },
+  {
+   "boss": "85 lv, Garchop / 85 lv, Rhyperior",
+   "bossSpawns": [
+    "Salamence",
+    "Metagross",
+    "Garchomp"
+   ],
+   "centre": [
+    89,
+    171
+   ],
+   "centreBot": null,
+   "drops": "Stone: Protector / Armor: Silver Set | Berry: Sitrus / Craft: Spike, Large Bone",
+   "levelRange": [
+    80,
+    83
+   ],
+   "mapArea": "Mausoleum",
+   "name": "Deserted Mausoleum 2nd Floor & 3rd Floor",
+   "rare": [
+    "Shelgon",
+    "Metang",
+    "Gabite"
+   ],
+   "spawner": "Mausoleum2",
+   "spawners": 136,
+   "spawns": [
+    "Aerodactyl",
+    "Rhydon",
+    "Probopass",
+    "Skarmory",
+    "Shiftry",
+    "Claydol",
+    "Dugtrio"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 4
+  },
+  {
+   "boss": null,
+   "bossSpawns": [
+    "Celebi",
+    "Sceptile"
+   ],
+   "centre": [
+    225,
+    325
+   ],
+   "centreBot": [
+    158,
+    226
+   ],
+   "drops": "Stone: Razor Claw / Armor: Steel Set | Berry: Pecha / Craft: Medium Rock, Tail",
+   "levelRange": [
+    83,
+    85
+   ],
+   "mapArea": "PaludeNera",
+   "name": "Palude Nera",
+   "rare": [
+    "Grovyle"
+   ],
+   "spawner": "PaludeNera",
+   "spawners": 109,
+   "spawns": [
+    "Arbok",
+    "Ludicolo",
+    "Roserade",
+    "Gliscor",
+    "Carnivine",
+    "Tangrowth"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "90 lv, Dragalge",
+   "bossSpawns": [
+    "Swampert",
+    "Shaymin"
+   ],
+   "centre": [
+    193,
+    139
+   ],
+   "centreBot": [
+    126,
+    40
+   ],
+   "drops": "Stone: Razor Fang / Armor: Steel Set | Berry: Pecha / Craft: Fangs, Poison Sting",
+   "levelRange": [
+    85,
+    90
+   ],
+   "mapArea": "StickySwampPath",
+   "name": "Sticky Swamp Path",
+   "rare": [
+    "Marshtomp"
+   ],
+   "spawner": "StickySwampPath",
+   "spawners": 143,
+   "spawns": [
+    "Victreebel",
+    "Muk",
+    "Weezing",
+    "Drapion",
+    "Toxicroak",
+    "Ariados",
+    "Quagsire"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "90 lv, Mega Sableye",
+   "bossSpawns": [
+    "Alakazam"
+   ],
+   "centre": [
+    139,
+    32
+   ],
+   "centreBot": [
+    72,
+    -67
+   ],
+   "drops": "Stone: Duskstone / Armor: Samurai Set | Berry: Chesto / Craft: Mystery Bone, Large Poop",
+   "levelRange": [
+    90,
+    93
+   ],
+   "mapArea": "EerieForest",
+   "name": "Eerie Forest",
+   "rare": [
+    "Spiritomb",
+    "Smeargle"
+   ],
+   "spawner": "EerieForest",
+   "spawners": 102,
+   "spawns": [
+    "Hypno",
+    "Alakazam",
+    "Drifblim",
+    "Honchkrow",
+    "Chimecho",
+    "Mr.Mime",
+    "Mimikyu"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "95 lv, Aegislash / 95 lv, Mega Gengar",
+   "bossSpawns": [
+    "Dusknoir",
+    "Giratina"
+   ],
+   "centre": [
+    406,
+    471
+   ],
+   "centreBot": [
+    339,
+    372
+   ],
+   "drops": "Stone: Reaper's Cloth / Armor: Samurai Set | Berry: Chesto / Craft: Wood Planks, Stone",
+   "levelRange": [
+    93,
+    95
+   ],
+   "mapArea": "HauntedMansion",
+   "name": "Haunted Mansion",
+   "rare": [
+    "Gengar"
+   ],
+   "spawner": "HauntedMansion",
+   "spawners": 177,
+   "spawns": [
+    "Haunter",
+    "Sableye",
+    "Banette",
+    "Mismagius",
+    "Chandelure",
+    "Dusclops"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  },
+  {
+   "boss": "100 lv, Darkrai",
+   "bossSpawns": [
+    "Gallade",
+    "Arceus",
+    "Mew",
+    "Mewtwo"
+   ],
+   "centre": [
+    285,
+    72
+   ],
+   "centreBot": null,
+   "drops": "Stone: Dubious Disc / Armor: Grand Mage Set | Berry: Lum / Craft: Poke Fluid, Stump",
+   "levelRange": [
+    95,
+    100
+   ],
+   "mapArea": "DreamWorld",
+   "name": "Dream World",
+   "rare": [
+    "Zoroark"
+   ],
+   "spawner": "DreamWorld",
+   "spawners": 166,
+   "spawns": [
+    "Porygon Z",
+    "Altaria",
+    "Ditto",
+    "Gardevoir",
+    "Wobbuffet",
+    "Togekiss",
+    "Wigglytuff"
+   ],
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 4
+  },
+  {
+   "boss": null,
+   "bossSpawns": null,
+   "centre": [
+    495,
+    485
+   ],
+   "centreBot": [
+    428,
+    386
+   ],
+   "drops": null,
+   "levelRange": null,
+   "mapArea": "HauntedMansion",
+   "name": "Klefki",
+   "rare": null,
+   "spawner": "Klefki",
+   "spawners": 1,
+   "spawns": null,
+   "trainerArea": null,
+   "walkableFromTown": false,
+   "z": 1
+  }
+ ]
+}

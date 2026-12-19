@@ -1,0 +1,16 @@
+* text=auto
+*.py text eol=lf
+*.ps1 text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.dmi binary
+*.npy binary
+*.xlsx binary
+*.dmm -text
+*.dm -text
+*.dme -text
+*.json -text
+*.js -text
+*.html -text
+*.ahk -text

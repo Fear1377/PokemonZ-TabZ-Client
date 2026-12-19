@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TabZ World Routes</title>
+<style>
+[hidden]{display:none!important}
+.map-tools>label{white-space:nowrap}.map-tools>label select{width:auto}
+:root{color-scheme:dark;font:15px/1.45 system-ui,sans-serif;--bg:#10191b;--panel:#182527;--line:#304247;--ink:#eef5e9;--muted:#aebdb6;--mint:#adf0a4;--teal:#79cec1;--sand:#ffd28a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:1440px;margin:auto;padding:26px clamp(16px,3vw,44px) 38px}h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,42px);font-weight:660;letter-spacing:-.035em}h2{font-size:15px;font-weight:660}header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}header p,small,.muted{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:14px;align-items:start}.stack{display:grid;gap:14px}.panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px}.row{display:flex;gap:8px;align-items:end}.row>*{min-width:0}.wide{flex:1}.split{display:grid;grid-template-columns:1fr 1fr;gap:8px}label{font-size:12px;color:var(--muted);display:grid;gap:5px}input,select,button{background:#213235;color:var(--ink);font:inherit;border:1px solid #426067;border-radius:6px;padding:7px 9px}input,select{width:100%}button{cursor:pointer}button:hover{border-color:var(--teal)}button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}.primary{background:#284937;border-color:#67896b;color:#e9ffe9;font-weight:600}.gap{margin-top:10px}.check{display:flex;align-items:center;gap:6px}.check input{width:auto}
+.list{max-height:28vh;min-height:94px;overflow:auto;margin-top:7px;display:grid;gap:5px;align-content:start}.item{text-align:left;padding:7px 9px;display:grid;line-height:1.25}.item small{display:block;margin-top:4px}button[aria-pressed="true"]{border-color:var(--mint);background:#254035}.map-panel{padding:0;overflow:hidden}.map-tools{padding:11px;border-bottom:1px solid var(--line);align-items:center;justify-content:space-between;flex-wrap:wrap}.map-frame{position:relative;width:100%;aspect-ratio:1;max-height:77vh;min-height:320px;background:#0c1516;overflow:hidden}.map-frame canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;cursor:crosshair}.legend{padding:9px 11px;display:flex;flex-wrap:wrap;gap:8px 14px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}.swatch{width:9px;height:9px;display:inline-block;margin-right:5px;background:var(--swatch);border-radius:2px}.route-summary{min-height:1.5em;color:var(--sand)}#directions{max-height:120px;overflow:auto;margin:6px 0 0;padding-left:22px;color:var(--ink);font-size:13px}details{font-size:13px;color:var(--muted)}summary{cursor:pointer;color:var(--ink)}code{color:var(--teal);overflow-wrap:anywhere}@media(max-width:760px){.layout{grid-template-columns:1fr}.map-panel{grid-row:1}.map-frame{max-height:65vh}.list{max-height:180px}}
+</style>
+</head>
+<body>
+<main>
+  <header><div><h1>TabZ World Routes</h1><p>Plan walking routes from the supplied game map.</p></div><small id="coverage"></small></header>
+  <div class="layout">
+    <aside class="stack">
+      <section class="panel">
+        <h2>Start and route</h2>
+        <div class="row gap"><label class="wide">Layer<select id="start-z"></select></label><label class="wide">X<input id="start-x" type="number" min="1" value="68"></label><label class="wide">Y<input id="start-y" type="number" min="1" value="101"></label></div>
+        <label class="gap">Map clicks set<select id="map-click"><option value="start">Start tile</option><option value="goal">Destination tile</option></select></label>
+        <details class="gap"><summary>Enter a destination tile</summary>
+          <div class="row gap"><label class="wide">Layer<select id="goal-z"></select></label><label class="wide">X<input id="goal-x" type="number" min="1"></label><label class="wide">Y<input id="goal-y" type="number" min="1"></label></div>
+          <button id="set-goal" class="gap" type="button">Use this destination</button>
+        </details>
+        <label class="check gap"><input id="quiet" type="checkbox"> Prefer fewer encounters (may add steps)</label>
+        <button class="primary gap" id="plan" type="button">Plan walking route</button>
+        <div class="route-summary gap" id="route-summary" role="status"></div>
+        <ol id="directions" hidden></ol>
+        <details class="gap" id="macro-export" hidden><summary>Export route macro</summary>
+          <label class="gap">Movement bindings<select id="bindings"><option value="arrows">Arrow keys</option><option value="wasd">WASD · game must use these bindings</option></select></label>
+          <div class="row gap"><button id="download-json" type="button">Tile steps (.json)</button><button id="download-ahk" type="button">AutoHotkey v2 (.ahk)</button></div>
+          <details class="gap"><summary>Optional calibrated click at the destination</summary>
+            <label class="check gap"><input type="checkbox" id="click-end"> Use a known client pixel in a 960 × 608 game window</label>
+            <div class="split gap"><label>Client X<input type="number" id="click-x" min="0" max="959"></label><label>Client Y<input type="number" id="click-y" min="0" max="607"></label></div>
+          </details>
+          <p class="muted gap">Verify the start tile in game before replaying. Checkpoints pause for interaction unless you supply a calibrated client click.</p>
+        </details>
+      </section>
+      <section class="panel">
+        <h2>Quest objectives</h2>
+        <label class="gap">Surveyed quest<select id="quests"><option value="">Select a quest</option></select></label>
+        <label class="gap">Route to<select id="phase" disabled><option value="giver">Quest giver</option><option value="objective">Objective site</option><option value="return">Return to quest giver</option><option value="itinerary">Giver, objective, and return</option></select></label>
+        <label class="gap" id="site-field" hidden>Objective site<select id="site"><option value="">Nearest reachable site</option></select></label>
+        <p class="muted gap" id="quest-info" hidden></p>
+      </section>
+      <section class="panel">
+        <h2>Map locations</h2>
+        <label class="gap">Find a Pokémon, item, or area<input id="search" type="search" placeholder="Mayor, Moon Flower, Beedrill…"></label>
+        <div class="split gap"><label>Category<select id="kind"><option value="">All locations</option></select></label><label>Layer<select id="filter-z"><option value="">All layers</option></select></label></div>
+        <p class="muted gap" id="matches"></p><div class="list" id="locations" aria-label="Map locations"></div>
+      </section>
+    </aside>
+    <section class="panel map-panel" aria-label="World map">
+      <div class="row map-tools"><label class="row">Map layer<select id="map-z"></select></label><span class="muted" id="tile-info" aria-live="off">Layer 1</span></div>
+      <div class="map-frame"><canvas id="map" role="img" aria-label="Top-down world map. Coordinates can also be entered in the Start and route panel."></canvas></div>
+      <div class="legend" id="legend"></div>
+      <div class="panel"><p id="destination">Choose a quest step or map location.</p><details class="gap"><summary>Map and quest coverage</summary><p class="gap">Transitions, gates and holes are marked. Paired warps (for example ToMansion and LeaveMansion) are used to route across layers; their exact landing tiles and unlock rules are server-side, so check your position after each crossing. <a href="zones.html">Zone and quest atlas</a>. Unassigned map areas may include staging placements. Spikes is a battle trap created during combat and has no fixed tile in the world map.</p></details></div>
+    </section>
+  </div>
+</main>
+<script src="world-data.js"></script><script src="world-warps.js"></script><script src="routing.js"></script><script src="macro.js"></script><script src="viewer.js"></script>
+</body></html>

@@ -1,0 +1,634 @@
+{
+  "absorb": {
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      42,
+      "4d04e8fe870ce61e"
+    ],
+    "intent": "attack",
+    "leech": 50,
+    "name": "Absorb",
+    "power": 20,
+    "range": 2,
+    "source_pp": 3,
+    "type": "Grass"
+  },
+  "aerialace": {
+    "accuracy": 100,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      59,
+      "f74a70b17a8b65bd"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Aerial Ace",
+    "power": 60,
+    "range": 3,
+    "source_pp": 4,
+    "type": "Flying"
+  },
+  "attack": {
+    "evidence": "captured card and established combat policy",
+    "glyph": [
+      10,
+      40,
+      "ee08155f452d4b62"
+    ],
+    "intent": "attack",
+    "name": "Attack"
+  },
+  "bellydrum": {
+    "cooldown": 5,
+    "evidence": "supplied DM behavior",
+    "first_turn": 3,
+    "glyph": [
+      11,
+      60,
+      "2de25d4fe17adaad"
+    ],
+    "intent": "hp_trade",
+    "leech": 0,
+    "name": "Belly Drum",
+    "power": 0,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Normal"
+  },
+  "bite": {
+    "evidence": "live log",
+    "intent": "attack",
+    "name": "Bite"
+  },
+  "bodyslam": {
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      56,
+      "afb784c389a9e3c8"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Body Slam",
+    "power": 85,
+    "range": 1,
+    "source_pp": 4,
+    "type": "Normal"
+  },
+  "bugbite": {
+    "evidence": "live partner battle card and supplied game guide",
+    "glyph": [
+      12,
+      45,
+      "d9cec15e87130ce8"
+    ],
+    "intent": "attack",
+    "name": "Bug Bite",
+    "power": 60,
+    "range": 1,
+    "source_pp": 4
+  },
+  "bugbuzz": {
+    "evidence": "catalog damage profile; user reports the move clears an area",
+    "intent": "attack",
+    "name": "Bug Buzz",
+    "power": 90,
+    "shape": "Area of Attack",
+    "type": "Bug"
+  },
+  "charm": {
+    "evidence": "Pichu level 5 live game card and learning message",
+    "glyph": [
+      11,
+      35,
+      "a81523c3fc375632"
+    ],
+    "intent": "enemy_status",
+    "name": "Charm",
+    "source_pp": 6,
+    "type": "Fairy"
+  },
+  "darkvoid": {
+    "accuracy": 80,
+    "cooldown": 2,
+    "evidence": "supplied DM behavior",
+    "first_turn": 3,
+    "glyph": [
+      10,
+      53,
+      "2ce971e1545c6b2c"
+    ],
+    "intent": "self_area",
+    "leech": 0,
+    "name": "DarkVoid",
+    "power": 0,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Dark"
+  },
+  "dazzlinggleam": {
+    "evidence": "supplied card artwork",
+    "glyph": [
+      10,
+      78,
+      "25c6a95ac3a34096"
+    ],
+    "intent": "unverified",
+    "name": "Dazzling Gleam"
+  },
+  "defensecurl": {
+    "accuracy": 100,
+    "evidence": "Igglybuff native Skills panel, own boost and PP change.",
+    "intent": "self_boost",
+    "name": "Defense Curl",
+    "power": 0,
+    "solo_probe": true,
+    "source_pp": 3,
+    "type": "Normal"
+  },
+  "doubleedge": {
+    "accuracy": 100,
+    "evidence": "supplied DM behavior",
+    "first_turn": 2,
+    "glyph": [
+      11,
+      70,
+      "ae2733683d091bcc"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Double-Edge",
+    "power": 120,
+    "range": 1,
+    "source_pp": 6,
+    "type": "Normal"
+  },
+  "dragondance": {
+    "cooldown": 3,
+    "evidence": "supplied DM behavior",
+    "first_turn": 3,
+    "glyph": [
+      11,
+      79,
+      "543d4d73140f9b63"
+    ],
+    "intent": "self_boost",
+    "leech": 0,
+    "name": "DragonDance",
+    "power": 0,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Dragon"
+  },
+  "drillpeck": {
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      55,
+      "7c1ee66b2343ee74"
+    ],
+    "intent": "target_area",
+    "leech": 0,
+    "name": "Drill Peck",
+    "power": 80,
+    "range": 3,
+    "source_pp": 4,
+    "type": "Flying"
+  },
+  "ember": {
+    "accuracy": 100,
+    "evidence": "live Magby card and supplied game guide",
+    "glyph": [
+      11,
+      35,
+      "22f4f15150f11fcb"
+    ],
+    "intent": "attack",
+    "name": "Ember",
+    "power": 40,
+    "type": "Fire"
+  },
+  "firefang": {
+    "accuracy": 95,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      52,
+      "82f69bbc77c5194a"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Fire Fang",
+    "power": 65,
+    "range": 1,
+    "source_pp": 4,
+    "type": "Fire"
+  },
+  "fly": {
+    "accuracy": 95,
+    "cooldown": 4,
+    "evidence": "supplied DM behavior",
+    "first_turn": 2,
+    "glyph": [
+      11,
+      18,
+      "51ffc212b3c702fb"
+    ],
+    "intent": "charge",
+    "leech": 0,
+    "name": "Fly",
+    "power": 90,
+    "range": 0,
+    "source_pp": 5,
+    "type": "Flying"
+  },
+  "furyattack": {
+    "accuracy": 85,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      70,
+      "db80e3c324b7aabb"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Fury Attack",
+    "power": 15,
+    "range": 1,
+    "source_pp": 4,
+    "type": "Normal"
+  },
+  "growl": {
+    "evidence": "live Kricketot battle card and supplied guide",
+    "glyph": [
+      10,
+      31,
+      "0aee8dcd5ea850d2"
+    ],
+    "intent": "enemy_status",
+    "name": "Growl"
+  },
+  "growth": {
+    "evidence": "live stat increase",
+    "intent": "self_boost",
+    "name": "Growth"
+  },
+  "heatcrash": {
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      63,
+      "705c5b80e926e629"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Heat Crash",
+    "power": 0,
+    "range": 1,
+    "source_pp": 4,
+    "type": "Fire"
+  },
+  "hydropump": {
+    "accuracy": 80,
+    "cooldown": 2,
+    "evidence": "supplied DM behavior",
+    "first_turn": 2,
+    "glyph": [
+      10,
+      66,
+      "13d9e3fc8ed086be"
+    ],
+    "intent": "target_area",
+    "leech": 0,
+    "name": "Hydro Pump",
+    "power": 110,
+    "range": 3,
+    "source_pp": 6,
+    "type": "Water"
+  },
+  "hypnosis": {
+    "accuracy": 55,
+    "cooldown": 3,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      52,
+      "7f726491afa4dd54"
+    ],
+    "intent": "enemy_status",
+    "leech": 0,
+    "name": "Hypnosis",
+    "power": 0,
+    "range": 3,
+    "source_pp": 5,
+    "type": "Psychic"
+  },
+  "leechlife": {
+    "evidence": "live damage receipt",
+    "healing_priority": true,
+    "intent": "attack",
+    "name": "Leech Life"
+  },
+  "leechseed": {
+    "evidence": "live partner battle card and supplied game guide",
+    "glyph": [
+      10,
+      66,
+      "7aa3b24cd812defa"
+    ],
+    "intent": "enemy_status",
+    "name": "Leech Seed"
+  },
+  "leer": {
+    "accuracy": 100,
+    "evidence": "live Magby card and supplied game guide",
+    "glyph": [
+      11,
+      28,
+      "b6c845576b49a7d3"
+    ],
+    "intent": "enemy_status",
+    "name": "Leer",
+    "power": 0
+  },
+  "megadrain": {
+    "evidence": "existing drain policy",
+    "healing_priority": true,
+    "intent": "attack",
+    "name": "Mega Drain"
+  },
+  "petalblizzard": {
+    "accuracy": 100,
+    "cooldown": 3,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      77,
+      "57e9ee164e5fc7f9"
+    ],
+    "intent": "self_area",
+    "leech": 0,
+    "name": "Petal Blizzard",
+    "power": 90,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Grass"
+  },
+  "pound": {
+    "accuracy": 100,
+    "evidence": "Igglybuff Skills panel. No verified hit or range.",
+    "intent": "target_probe",
+    "name": "Pound",
+    "power": 55,
+    "source_pp": 3,
+    "type": "Normal"
+  },
+  "quickattack": {
+    "evidence": "game guide and live log",
+    "intent": "attack",
+    "name": "Quick Attack"
+  },
+  "raindance": {
+    "cooldown": 15,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      63,
+      "a05d4aad644d4e68"
+    ],
+    "intent": "weather",
+    "leech": 0,
+    "name": "Rain Dance",
+    "power": 0,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Water"
+  },
+  "recover": {
+    "cooldown": 5,
+    "evidence": "supplied DM behavior",
+    "first_turn": 2,
+    "glyph": [
+      11,
+      49,
+      "4f6d347292c55ff2"
+    ],
+    "intent": "self_heal",
+    "leech": 0,
+    "name": "Recover",
+    "power": 0,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Psychic"
+  },
+  "scratch": {
+    "evidence": "live damage receipt",
+    "glyph": [
+      10,
+      47,
+      "de0e7a49f81202c9"
+    ],
+    "intent": "attack",
+    "name": "Scratch"
+  },
+  "secretpower": {
+    "accuracy": 100,
+    "cooldown": 2,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      78,
+      "c7f2cca6dc619b98"
+    ],
+    "intent": "attack",
+    "leech": 0,
+    "name": "Secret Power",
+    "power": 70,
+    "range": 1,
+    "source_pp": 5,
+    "type": "Normal"
+  },
+  "sing": {
+    "accuracy": 55,
+    "evidence": "Igglybuff native Skills panel, instant area cast and wild target sleep receipt. Solo only.",
+    "intent": "enemy_status",
+    "name": "Sing",
+    "power": 0,
+    "solo_probe": true,
+    "source_pp": 4,
+    "type": "Normal"
+  },
+  "smog": {
+    "accuracy": 70,
+    "evidence": "live Magby card and supplied game guide",
+    "glyph": [
+      11,
+      28,
+      "28db2e2b6c216f76"
+    ],
+    "intent": "attack",
+    "name": "Smog",
+    "power": 30,
+    "type": "Poison"
+  },
+  "spikes": {
+    "cooldown": 2,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      37,
+      "ce5b8d33881885a0"
+    ],
+    "intent": "hazard",
+    "leech": 0,
+    "name": "Spikes",
+    "power": 0,
+    "range": 0,
+    "source_pp": 5,
+    "type": "Ground"
+  },
+  "strugglebug": {
+    "evidence": "Live Kricketot slot 3 card. Check target paint and the actual battle effect.",
+    "glyph": [
+      12,
+      71,
+      "aec7a5a82f87f7f4"
+    ],
+    "intent": "attack",
+    "name": "Struggle Bug",
+    "source_pp": 4,
+    "type": "Bug"
+  },
+  "silverwind": {
+    "evidence": "catalog damage profile; user reports the move clears an area",
+    "intent": "attack",
+    "name": "Silver Wind",
+    "power": 60,
+    "shape": "Area of Attack",
+    "type": "Bug"
+  },
+  "sworddance": {
+    "evidence": "catalog identifies Sword Dance as a zero-power status move; active-tile red overlay confirms its self target",
+    "intent": "self_boost",
+    "name": "Sword Dance",
+    "power": 0,
+    "type": "Normal"
+  },
+  "swordsdance": {
+    "evidence": "catalog identifies Swords Dance as a zero-power status move; active-tile red overlay confirms its self target",
+    "intent": "self_boost",
+    "name": "Swords Dance",
+    "power": 0,
+    "type": "Normal"
+  },
+  "sunnyday": {
+    "cooldown": 15,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      60,
+      "5f4870d8a437c4d4"
+    ],
+    "intent": "weather",
+    "leech": 0,
+    "name": "Sunny Day",
+    "power": 0,
+    "range": 0,
+    "source_pp": 6,
+    "type": "Fire"
+  },
+  "surf": {
+    "accuracy": 100,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      27,
+      "657ccb7c2a0a68c8"
+    ],
+    "intent": "target_area",
+    "leech": 0,
+    "name": "Surf",
+    "power": 90,
+    "range": 1,
+    "source_pp": 5,
+    "type": "Water"
+  },
+  "tackle": {
+    "evidence": "live log",
+    "intent": "attack",
+    "name": "Tackle"
+  },
+  "tailwhip": {
+    "evidence": "live defense decrease",
+    "glyph": [
+      11,
+      46,
+      "0f3a5ead9f58b916"
+    ],
+    "intent": "enemy_status",
+    "name": "Tail Whip",
+    "source_pp": 3,
+    "type": "Normal"
+  },
+  "thundershock": {
+    "evidence": "Pichu level 5 live game card and learning message",
+    "glyph": [
+      11,
+      84,
+      "1f65d11f84ebc0ad"
+    ],
+    "intent": "attack",
+    "name": "Thunder Shock",
+    "source_pp": 3,
+    "type": "Electric"
+  },
+  "toxic": {
+    "accuracy": 90,
+    "cooldown": 5,
+    "evidence": "supplied DM behavior",
+    "glyph": [
+      11,
+      28,
+      "bfbb389840f6f277"
+    ],
+    "intent": "enemy_status",
+    "leech": 0,
+    "name": "Toxic",
+    "power": 0,
+    "range": 2,
+    "source_pp": 6,
+    "type": "Poison"
+  },
+  "watersport": {
+    "evidence": "captured card; execution unverified",
+    "intent": "field",
+    "name": "Water Sport"
+  },
+  "wish": {
+    "cooldown": 5,
+    "evidence": "supplied DM behavior",
+    "first_turn": 2,
+    "glyph": [
+      11,
+      24,
+      "b8bb71279d0ae935"
+    ],
+    "intent": "ally_heal",
+    "leech": 0,
+    "name": "Wish",
+    "power": 0,
+    "range": 4,
+    "source_pp": 6,
+    "type": "Normal"
+  },
+  "wrap": {
+    "evidence": "Live Chingling card, highlighted cardinal tiles, enemy HP changes and residual damage in the game log.",
+    "intent": "attack",
+    "name": "Wrap",
+    "solo_probe": true,
+    "source_pp": 4,
+    "type": "Normal"
+  }
+}

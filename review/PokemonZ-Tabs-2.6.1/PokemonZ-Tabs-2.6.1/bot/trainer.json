@@ -1,0 +1,8 @@
+{
+ "Account": "*",
+ "Exe": "python\\python.exe",
+ "Run": "-s -B -u \"{dir}\\level-run\\tab_train.py\"",
+ "Protocol": 4,
+ "MuteGame": true,
+ "AutoStart": false
+}
