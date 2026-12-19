@@ -63,8 +63,9 @@ def github_client():
     # Keep the authorization in memory, never in Git config, command arguments or output.
     query = f'protocol=https\nhost=github.com\nusername={OWNER}\n\n'
     reply = subprocess.run(['git','credential','fill'],input=query,cwd=ROOT,text=True,
-                           stdout=subprocess.PIPE,check=True,env=dict(os.environ,GIT_TERMINAL_PROMPT='0',
+                           stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=False,env=dict(os.environ,GIT_TERMINAL_PROMPT='0',
                            GCM_INTERACTIVE='never'))
+    require(reply.returncode == 0, 'GitHub sign-in required. Run publish-version.cmd and follow the Git Credential Manager prompt.')
     auth = dict(line.split('=',1) for line in reply.stdout.splitlines() if '=' in line)
     require(auth.get('password'),'Sign in with Git Credential Manager first.')
 

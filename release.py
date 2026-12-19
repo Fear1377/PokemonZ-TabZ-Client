@@ -103,6 +103,8 @@ def build():
     version = git('show', 'HEAD:VERSION').decode().strip()
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-z0-9.]+)?', version):
         raise SystemExit('Invalid VERSION.')
+    if git('tag','--list','v'+version):
+        raise SystemExit('This version already has a tag. Keep its original ZIP and bump VERSION for a new build.')
     runtime = runtime_files(ROOT)
     verify(runtime, lambda p: (ROOT/p).read_bytes())
     dist = ROOT/'dist'
