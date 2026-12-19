@@ -50,6 +50,11 @@ def _game_focused(form, game):
         return False
     info = _GuiInfo(size=C.sizeof(_GuiInfo))
     return bool(_gui(0,C.byref(info)) and _within(info.focus,form))
+
+
+def _front_game(form,game):
+    front=_foreground()
+    return bool(front and (front in (form,game) or front==_ancestor(form,2)))
 # MSLLHOOKSTRUCT.pt is physical even for a DPI-virtualized Tk window.
 _at = _declare(_user, "WindowFromPhysicalPoint", W.HWND, W.POINT)
 _ancestor = _declare(_user, "GetAncestor", W.HWND, W.HWND, W.UINT)
@@ -149,7 +154,7 @@ class InputGuard:
         return _visible(self.game) and self._attached()
 
     def _mouse(self, message, address):
-        if message not in _ACTIONS:
+        if message not in _ACTIONS or not _front_game(self.form,self.game):
             return False  # Pointer travel is always free, even during a lock.
         target = _at(W.POINT.from_address(address))
         inside = _within(target, self.game)
@@ -167,6 +172,8 @@ class InputGuard:
         return self._accepted()
 
     def _keyboard(self, message, address):
+        if not _front_game(self.form,self.game):
+            return False
         vk = W.DWORD.from_address(address).value
         inside = _game_focused(self.form,self.game) and self._game_visible()
         if vk == _F8 and message in (_KEYDOWN, _SYSKEYDOWN):
@@ -200,25 +207,58 @@ class InputGuard:
             return _next(None, code, message, address)
         return handle
 
+    def _refresh_hooks(self, hooks, callbacks):
+        # Windows waits synchronously for low-level callbacks. Even a hook
+        # that always passes input through can stall an unrelated program.
+        # Remove both hooks while another window is active. Install only an
+        # explicitly locked device while the game is in the foreground.
+        focused=_front_game(self.form,self.game)
+        desired=self._mask if focused and not self._mask & _STOP else 0
+        for flag,kind,callback in callbacks:
+            if flag in hooks and not desired & flag:
+                _remove(hooks.pop(flag))
+                (self._keys if flag==_KEYBOARD else self._buttons).clear()
+            if desired & flag and flag not in hooks:
+                hook=_install(kind,callback,_module(None),0)
+                if not hook:
+                    raise C.WinError(C.get_last_error())
+                hooks[flag]=hook
+        return focused
+
     def _run(self):
-        hooks = []
+        hooks = {}
         timer = None
         try:
             # Keep the callback objects alive until after UnhookWindowsHookEx.
-            callbacks = [(13, self._callback(self._keyboard)), (14, self._callback(self._mouse))]
-            for kind, callback in callbacks:
-                hook = _install(kind, callback, _module(None), 0)
-                if not hook:
-                    raise C.WinError(C.get_last_error())
-                hooks.append(hook)
-            timer = _timer(None, 0, 100, None)
+            callbacks = [(_KEYBOARD,13,self._callback(self._keyboard)),(_MOUSE,14,self._callback(self._mouse))]
+            self._refresh_hooks(hooks,callbacks)
+            timer = _timer(None, 0, 32, None)
             if not timer:
                 raise C.WinError(C.get_last_error())
             self._ready.set()
             msg = W.MSG()
+            previous=0
             while not self._mask & _STOP and _message(C.byref(msg), None, 0, 0) > 0:
                 if not self._attached():
                     break
+                if self._refresh_hooks(hooks,callbacks):
+                    # Poll only the local stop shortcut and game-directed
+                    # controls. Never reserve a desktop hotkey.
+                    if _key_state(_F8) & 0x8000:
+                        self._release()
+                        break
+                    pressed=0
+                    if not self._mask & _KEYBOARD and _game_focused(self.form,self.game):
+                        pressed=int(any(_key_state(k)&0x8000 for k in (0x25,0x26,0x27,0x28,0x0D,0x20)))
+                    if not self._mask & _MOUSE and any(_key_state(k)&0x8000 for k in (1,2,4)):
+                        point=W.POINT()
+                        if _user.GetPhysicalCursorPos(C.byref(point)) and _within(_at(point),self.game):
+                            pressed|=2
+                    if pressed or previous:
+                        self._accepted()
+                    previous=pressed
+                else:
+                    previous=0
                 struct.pack_into("<I", self._shared, 24, _tick())
         except Exception as exc:
             self._error = exc
@@ -226,7 +266,7 @@ class InputGuard:
             self._release()
             if timer:
                 _kill_timer(None, timer)
-            for hook in hooks:
+            for hook in hooks.values():
                 _remove(hook)
             self._keys.clear()
             self._buttons.clear()

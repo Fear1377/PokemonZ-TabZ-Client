@@ -440,44 +440,6 @@ def await_footprint(phase,origin,aim,limit,*,reject=None):
         time.sleep(.025)
 
 
-class ObservedFootprints:
-    """Retain confirmed player-move offsets across fights in the same game session."""
-    def __init__(self,session):
-        directory=os.environ.get('PZ_RUN_DIRECTORY')
-        self.path=Path(directory)/'combat-footprints.json' if session and directory else None
-        self.session=session
-        self.shapes={}
-        if self.path:
-            try:
-                saved=json.loads(self.path.read_text(encoding='utf-8'))
-            except (OSError,ValueError):
-                return
-            if isinstance(saved,dict) and saved.get('session')==session and isinstance(saved.get('moves'),dict):
-                for move,tiles in list(saved['moves'].items())[-48:]:
-                    if isinstance(tiles,list):
-                        self.shapes[move]={tuple(tile) for tile in tiles if isinstance(tile,list) and len(tile)==2
-                                           and all(type(value) is int and -7<=value<=7 for value in tile)
-                                           and tile!=[0,0]}
-
-    def remember(self, move, tiles):
-        prior=self.shapes.get(move,set())
-        if not self.path or not move or not tiles.difference(prior):
-            return
-        self.shapes.pop(move,None)
-        self.shapes[move]=prior|tiles
-        if len(self.shapes)>48:
-            self.shapes.pop(next(iter(self.shapes)))
-        temp=None
-        try:
-            with NamedTemporaryFile(mode='w',encoding='utf-8',dir=self.path.parent,delete=False) as stream:
-                temp=Path(stream.name)
-                json.dump({'session':self.session,'moves':{m:sorted(t) for m,t in self.shapes.items()}},stream)
-            temp.replace(self.path)
-        except OSError:
-            if temp is not None:
-                temp.unlink(missing_ok=True)
-
-
 class AdaptiveTurn:
     def __init__(self):
         self.signature=()
@@ -500,8 +462,7 @@ class AdaptiveTurn:
         self.end_reason=""
         self.support_turn=None
         self.reported_slots=None
-        self.footprints=None
-        self.footprint_keys={}
+        self.predictions={}
         self.partner_tile=None
         self.wounds={}
         self.health_turn=None
@@ -536,7 +497,7 @@ class AdaptiveTurn:
             return
         self.traced_turn=self.turn
         directory=os.environ.get('PZ_RUN_DIRECTORY')
-        if directory and frame.size==(960,608):
+        if os.getenv("PZ_SAVE_STALL_FRAMES")=="1" and directory and frame.size==(960,608):
             actor='partner' if getattr(phase,'actor',None)=='ally' else 'player'
             paths=[Path(directory)/f'combat-stall-{actor}-{i}.png' for i in (1,2)]
             temp=None
@@ -1107,11 +1068,17 @@ class AdaptiveTurn:
         return True  # Recheck the resulting overlay before ending the turn.
 
     def known_offsets(self, card):
-        observed = self.shapes.get(card.slot,set())
+        from move_index import index
         name=key(card.name)
-        prior = VERIFIED_ATTACK_OFFSETS.get(name,())
-        if observed or prior:
-            return observed.union(prior)
+        mid=index().resolve(card.name) if card.name else None
+        observed=self.shapes.get(mid)
+        if observed:
+            return set(observed)
+        prior=self.predictions.get(mid)
+        if prior and prior["trust"]=="confirmed" and os.getenv("PZ_SHARED_ACTIONS","0")=="1":
+            return set(map(tuple,prior["offsets"]))
+        if mid and name in VERIFIED_ATTACK_OFFSETS:
+            return set(VERIFIED_ATTACK_OFFSETS[name])
         # A rough AoE radius helps choose approach/flank tiles when the game
         # has not painted a target yet. Never use it as permission to attack.
         reach=ESTIMATED_AOE_RANGE.get(name)
@@ -1190,6 +1157,10 @@ class AdaptiveTurn:
     def act(self,frame,turn,foes,phase):
         """Try one move against a confirmed target, then one legal approach tile."""
         self.end_reason=""
+        boundary=getattr(phase,"boundary",None)
+        if boundary and not boundary.prepare(self,frame,phase,turn,foes):
+            self.end_reason="waiting for control confirmation"
+            return False
         if not phase.own(frame):
             self.end_reason="player turn not verified"
             return False
@@ -1293,26 +1264,9 @@ class AdaptiveTurn:
                 self.last_volley_loss=max(0,(self.last_health if self.last_health is not None else health)-health)
                 self.health_turn=turn
             self.last_health=health
-        session=frame.info.get('hud',{}).get('combatSession') if identity and not ally else None
-        if self.footprints is not None and self.footprints.session!=session:
-            self.shapes.clear()
-            self.learned.clear()
-            self.resisted.clear()
-            self.type_effects.clear()
-            self.hits_by_kind.clear()
-            self.misses_by_kind.clear()
-        if self.footprints is None or self.footprints.session!=session:
-            self.footprints=ObservedFootprints(session)
         cards=self.cards(frame,turn,pp,health,read_cards,
                          subject=identity or (('ally',turn) if ally else None),
                          record=getattr(phase,'record',None) if verified_profile else None)
-        self.footprint_keys={}
-        if self.footprints.path:
-            for card in cards:
-                move=sha256(repr((identity,key(card.name),card.cost)).encode()).hexdigest()
-                self.footprint_keys[card.slot]=move
-                if move in self.footprints.shapes:
-                    self.shapes.setdefault(card.slot,set()).update(self.footprints.shapes[move])
         if self.last_cast:
             previous_turn,slot,kind,prior_log=self.last_cast
             self.last_cast=None
@@ -1524,7 +1478,7 @@ class AdaptiveTurn:
                     # Use the existing atomic hover-and-click path.  Splitting
                     # hover and click_here across an extra screenshot/verification
                     # round-trip can leave the Tabs host input state out of sync.
-                    fast_io.click(*point)
+                    phase.click(*point)
                     phase.record('self-target move aimed at active tile',slot=card.slot+1,
                                  move=card.name,tile=(0,0),pp=before_pp,point=point)
                     deadline=time.monotonic()+2.0
@@ -1552,10 +1506,15 @@ class AdaptiveTurn:
                 anchor=caster_from_highlight(card.name,footprint) if ally and not centered_partner else (0,0)
                 if ally and anchor is not None:
                     self.partner_tile=anchor
-                known_shape=self.shapes.setdefault(card.slot,set())
+                from move_index import index
+                move_id=index().resolve(card.name) if card.name else None
+                previous_shape=self.shapes.get(move_id,set())
                 offsets={(u-anchor[0],v-anchor[1]) for u,v in footprint} if anchor is not None else set()
-                new_tiles=offsets-{(0,0)}-known_shape
-                known_shape.update(new_tiles)
+                new_tiles=offsets-previous_shape
+                known_shape=set(offsets)
+                if move_id and offsets:
+                    # One live mask replaces another. Do not mix wall-clipped shapes.
+                    self.shapes[move_id]=known_shape
                 if damage_card(card):
                     probed_offsets.update(self.known_offsets(card))
                 if new_tiles and card.name:
@@ -1615,6 +1574,7 @@ class AdaptiveTurn:
                     caster=getattr(phase,'caster',lambda _:None)(frame)
                     balance_before=phase.pp(frame) if ally and not caster else None
                     kind=target_kind(tile)
+                    phase.confirmed_tile=tile
                     phase.click_here(*point)
                     target_types=defender_types(kind)
                     phase.record("equipped move targeted",slot=card.slot+1,move=card.name or None,tile=tile,pp=pp,
@@ -1675,7 +1635,6 @@ class AdaptiveTurn:
                                 if len(remaining)==1:
                                     self.wounds[tile]=remaining[0]
                             self.failed.discard(card.slot)
-                            self.footprints.remember(self.footprint_keys.get(card.slot),known_shape-{(0,0)})
                             if kind:
                                 self.hits_by_kind[card.slot,kind]+=1
                                 self.observe_type_effect(card.slot,kind,lines)

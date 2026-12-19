@@ -200,7 +200,12 @@ def run(initial=None,memory=None,context=None,species=None,*,stopped=lambda:Fals
                         return False
                     if memory is not None:
                         visible_pack=memory.pack_size(sightings,(x,y))
-                    fast_io.click(x,y)
+                    from field_control import field_click
+                    if not field_click(frame,(x,y),points,lambda im:target_points(im,species),stopped):
+                        time.sleep(.12)
+                        frame=None
+                        recheck=True
+                        break
                     search.tried.append((x,y))
                     until=min(limit,time.monotonic()+.35)
                     while time.monotonic()<until and not stopped():

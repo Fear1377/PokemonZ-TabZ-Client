@@ -11,6 +11,10 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 
 sealed class TabZ : Form {
+    protected override bool ShowWithoutActivation {get{return test;}}
+    sealed class TestWindow : Form {
+        protected override bool ShowWithoutActivation {get{return true;}}
+    }
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Box rect);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Box rect);
@@ -19,7 +23,8 @@ sealed class TabZ : Form {
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int mode);
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool FlashWindow(IntPtr h,bool invert);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int mode);
     [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr h, IntPtr parent);
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetLong(IntPtr h, int index);
@@ -40,7 +45,18 @@ sealed class TabZ : Form {
     static readonly string install=Path.Combine(root,@"review\PokemonZ-Tabs-2.6.1\PokemonZ-Tabs-2.6.1");
     static readonly string version=File.ReadAllText(Path.Combine(root,"VERSION")).Trim();
     static readonly string title="TabZ "+version+"  |  Game";
-    readonly WebView2 web=new WebView2();
+    WebView2 web;
+    CoreWebView2Environment environment;
+    EventHandler<CoreWebView2WebMessageReceivedEventArgs> messageHandler;
+    EventHandler<CoreWebView2ProcessFailedEventArgs> failureHandler;
+    readonly Timer limit=new Timer();
+    static readonly string diagnostics=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TabZ","Diagnostics");
+    readonly Stopwatch clock=Stopwatch.StartNew();
+    readonly string runId,fault;
+    readonly System.Collections.Generic.HashSet<int> processes=new System.Collections.Generic.HashSet<int>();
+    string stage="created",runtime="";
+    int generation,controllerPid;
+    bool failed,booted,recovering,recoveryQueued,autoAvailable=true;
     readonly Panel clip=new Panel();
     readonly JavaScriptSerializer json=new JavaScriptSerializer();
     readonly Timer timer=new Timer {Interval=200};
@@ -65,7 +81,11 @@ sealed class TabZ : Form {
     bool Attached {get{return form!=Zero && IsWindow(form) && Pid(form)==launcherPid && GetAncestor(form,1)==clip.Handle;}}
     TabZ(bool selftest) {
         test=selftest;
-        Text=title;
+        Guid id;
+        if(!test || !Guid.TryParseExact(Environment.GetEnvironmentVariable("TABZ_TEST_ID"),"N",out id))id=Guid.NewGuid();
+        runId=id.ToString("N");fault=test?Environment.GetEnvironmentVariable("TABZ_TEST_FAULT")??"":"";
+        Text=test?"TabZ test "+runId:title;
+        Stage("created");
         BackColor=Color.FromArgb(13,20,29);
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.None;
@@ -74,98 +94,272 @@ sealed class TabZ : Form {
         MinimumSize=new Size(Math.Min(area.Width,1000),Math.Min(area.Height,736));
         if (area.Width<1370 || area.Height<898) WindowState=FormWindowState.Maximized;
         if(test){ShowInTaskbar=false;Opacity=0;}
-        web.Dock=DockStyle.Fill;
-        web.DefaultBackgroundColor=BackColor;
         clip.BackColor=BackColor;
         clip.Visible=false;
-        Controls.Add(web);Controls.Add(clip);clip.BringToFront();
+        Controls.Add(clip);
         timer.Tick+=(s,e)=>{try{Sync();}catch(Exception ex){problem=ex.Message;SendDock();}};
         Shown+=Init;
         FormClosing+=OnClosing;
     }
-    async void Init(object sender,EventArgs e) {
+    void TraceEvent(string kind,string failure="",int? exitCode=null) {
+        var row=json.Serialize(new {utc=DateTime.UtcNow.ToString("o"),host_pid=Process.GetCurrentProcess().Id,
+            run=runId,mode=test?"test":"live",elapsed_ms=clock.ElapsedMilliseconds,runtime=runtime,
+            stage=stage,generation=generation,controller_pid=controllerPid,processes=processes.ToArray(),
+            @event=kind,failure=failure,code=exitCode});
         try {
-            var data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TabZ","Browser");
-            var env=await CoreWebView2Environment.CreateAsync(null,data);
-            await web.EnsureCoreWebView2Async(env);
-            var core=web.CoreWebView2;
-            core.Settings.AreDevToolsEnabled=false;
-            core.Settings.AreDefaultContextMenusEnabled=false;
-            core.Settings.IsZoomControlEnabled=false;
-            core.Settings.AreBrowserAcceleratorKeysEnabled=false;
-            core.Settings.IsStatusBarEnabled=false;
-            core.Settings.AreHostObjectsAllowed=false;
-            core.Settings.IsPasswordAutosaveEnabled=false;
-            core.Settings.IsGeneralAutofillEnabled=false;
-            core.SetVirtualHostNameToFolderMapping("routes.tabz.invalid",Path.Combine(install,"world-routes"),CoreWebView2HostResourceAccessKind.DenyCors);
-            core.NavigationStarting+=(s,a)=>{if(a.Uri!="about:blank" && !a.Uri.StartsWith("data:text/html")) a.Cancel=true;};
-            core.NewWindowRequested+=(s,a)=>{a.Handled=true;};
-            core.PermissionRequested+=(s,a)=>{a.State=CoreWebView2PermissionState.Deny;};
-            core.WebMessageReceived+=(s,a)=>{if(a.Source=="about:blank") Receive(a.WebMessageAsJson);};
-            core.ProcessFailed+=(s,a)=>{if(a.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited) Close();};
-            core.NavigateToString(File.ReadAllText(Path.Combine(root,@"ui\client.html")));
-            if(test) {
-                var limit=new Timer {Interval=15000};
-                limit.Tick+=(s,a)=>{limit.Stop();Fail("Browser startup timed out.");};limit.Start();
-            }
-        } catch(Exception ex) {Fail(ex.Message);}
+            Directory.CreateDirectory(diagnostics);
+            File.AppendAllText(Path.Combine(diagnostics,runId+".jsonl"),row+Environment.NewLine,new UTF8Encoding(false));
+        } catch(IOException){} catch(UnauthorizedAccessException){}
     }
-    void Fail(string text) {
-        Environment.ExitCode=1;
-        if(test) Console.Error.WriteLine(text);
-        else MessageBox.Show(this,text,"TabZ",MessageBoxButtons.OK,MessageBoxIcon.Error);
-        Close();
+    void Stage(string name) {stage=name;TraceEvent("stage");}
+    bool Valid(int ticket) {return !closing && !failed && !IsDisposed && generation==ticket;}
+    void Later(Action action) {
+        if(closing || !IsHandleCreated)return;
+        try {BeginInvoke((Action)(()=>{if(!closing && !IsDisposed)action();}));}
+        catch(InvalidOperationException){}
+    }
+    void WatchProcesses(CoreWebView2Environment env) {
+        if(env!=environment || closing)return;
+        try {
+            bool changed=false;
+            foreach(var p in env.GetProcessInfos())changed|=processes.Add(p.ProcessId);
+            if(changed)TraceEvent("processes");
+        } catch(Exception){/* A failed environment can already be unavailable. */}
+    }
+    void Init(object sender,EventArgs e) {
+        limit.Tick+=(s,a)=>{limit.Stop();Fail("startup-timeout");};
+        BeginView(false,false);
+    }
+    void DisposeView() {
+        var retired=web;
+        web=null;
+        if(environment!=null){
+            try {environment.ProcessInfosChanged-=ProcessChange;}catch(Exception){}
+            environment=null;
+        }
+        if(retired!=null) {
+            Controls.Remove(retired);
+            try {retired.Dispose();}catch(Exception){TraceEvent("dispose","dispose-error");}
+        }
+    }
+    void ProcessChange(object sender,object args) {
+        if(sender==environment)WatchProcesses(environment);
+    }
+    async void BeginView(bool recovery,bool reload) {
+        int ticket=++generation;
+        ready=booted=false;recovering=recovery;
+        previous="";routes=false;
+        timer.Stop();limit.Stop();
+        limit.Interval=test && fault=="init-hang"?750:18000;limit.Start();
+        try {
+            Stage(recovery?"recovering":"initializing");
+            if(test && fault=="init-error")throw new InvalidOperationException();
+            if(test && fault=="init-hang")return;
+            if(recovery && fault=="failed-recovery")throw new InvalidOperationException();
+            if(!reload){
+                DisposeView();
+                web=new WebView2 {Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor};
+                Controls.Add(web);clip.BringToFront();
+                var profile=test?Path.Combine(Path.GetTempPath(),"TabZ-test-"+runId):
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TabZ","Browser");
+                if(test) {
+                    if(Environment.GetEnvironmentVariable("TABZ_TEST_PROFILE")!=null &&
+                        !String.Equals(profile,Environment.GetEnvironmentVariable("TABZ_TEST_PROFILE"),StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Profile mismatch");
+                    Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER",profile);
+                    Directory.CreateDirectory(profile);
+                }
+                Stage("profile");
+                var env=await CoreWebView2Environment.CreateAsync(null,profile);
+                if(!Valid(ticket))return;
+                environment=env;
+                runtime=env.BrowserVersionString;
+                if(test && !String.Equals(Path.GetFullPath(env.UserDataFolder).TrimEnd('\\'),Path.GetFullPath(profile).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Profile isolation failed");
+                if(test)Stage("isolated");
+                env.ProcessInfosChanged+=ProcessChange;
+                Stage("environment");
+                await web.EnsureCoreWebView2Async(env);
+                if(!Valid(ticket))return;
+                var c=web.CoreWebView2;
+                processes.Add((int)c.BrowserProcessId);
+                WatchProcesses(env);
+                Stage("view");
+                c.Settings.AreDevToolsEnabled=false;
+                c.Settings.AreDefaultContextMenusEnabled=false;
+                c.Settings.IsZoomControlEnabled=false;
+                c.Settings.AreBrowserAcceleratorKeysEnabled=false;
+                c.Settings.IsStatusBarEnabled=false;
+                c.Settings.AreHostObjectsAllowed=false;
+                c.Settings.IsPasswordAutosaveEnabled=false;
+                c.Settings.IsGeneralAutofillEnabled=false;
+                c.SetVirtualHostNameToFolderMapping("routes.tabz.invalid",Path.Combine(install,"world-routes"),CoreWebView2HostResourceAccessKind.DenyCors);
+                c.NavigationStarting+=(s,a)=>{if(a.Uri!="about:blank" && !a.Uri.StartsWith("data:text/html")) a.Cancel=true;};
+                c.NewWindowRequested+=(s,a)=>{a.Handled=true;};
+                c.PermissionRequested+=(s,a)=>{a.State=CoreWebView2PermissionState.Deny;};
+            }
+            var core=web.CoreWebView2;
+            if(reload){
+                core.WebMessageReceived-=messageHandler;
+                core.ProcessFailed-=failureHandler;
+            }
+            messageHandler=(s,a)=>{if(Valid(ticket) && a.Source=="about:blank") Receive(a.WebMessageAsJson);};
+            failureHandler=(s,a)=>{
+                if(!Valid(ticket))return;
+                int? exit=null;
+                try{exit=a.ExitCode;}catch(Exception){}
+                Loss(a.ProcessFailedKind,ticket,exit);
+            };
+            core.WebMessageReceived+=messageHandler;
+            core.ProcessFailed+=failureHandler;
+            // Reload the local document, never a potentially stale browser history entry.
+            core.NavigateToString(File.ReadAllText(Path.Combine(root,@"ui\client.html")));
+            Stage("navigation");
+        } catch(Exception ex){if(Valid(ticket))Fail("init-"+ex.GetType().Name,ex.HResult);}
+    }
+    void Suspend() {
+        timer.Stop();ready=booted=false;
+        if(controller==null)return;
+        try {controller.StandardInput.WriteLine("{\"op\":\"suspend\"}");}
+        catch(Exception){try {controller.StandardInput.Close();}catch(Exception){}}
+    }
+    void Loss(CoreWebView2ProcessFailedKind kind,int ticket,int? code) {
+        if(!Valid(ticket))return;
+        TraceEvent("process-failed",kind.ToString(),code);
+        bool browser=kind==CoreWebView2ProcessFailedKind.BrowserProcessExited;
+        bool renderer=kind==CoreWebView2ProcessFailedKind.RenderProcessExited ||
+                      kind==CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
+        if(!browser && !renderer)return;
+        if(recoveryQueued)return;
+        Suspend();
+        if(recovering || !autoAvailable){Fail("recovery-exhausted");return;}
+        autoAvailable=false;recoveryQueued=true;
+        Later(()=>{
+            if(!Valid(ticket))return;
+            recoveryQueued=false;
+            BeginView(true,renderer);
+        });
+    }
+    void Fail(string reason,int? code=null) {
+        if(closing || failed)return;
+        failed=true;
+        limit.Stop();
+        Suspend();
+        TraceEvent("failed",reason,code);
+        Later(()=>{
+            Detach();
+            bool detached=!Attached;
+            form=game=Zero;clip.Visible=false;
+            DisposeView();
+            if(test){
+                TraceEvent(detached?"manual-control":"detach-failed");
+                Console.Error.WriteLine("TabZ: "+reason);
+                Environment.ExitCode=1;Close();return;
+            }
+            if(GetForegroundWindow()!=Handle){
+                Text=title+"  |  Training stopped";
+                FlashWindow(Handle,true);
+                EventHandler retry=null;
+                retry=(s,e)=>{Activated-=retry;Text=title;Later(ShowRecovery);};
+                Activated+=retry;
+                return;
+            }
+            ShowRecovery();
+        });
+    }
+    void ShowRecovery(){
+            if(closing || !failed)return;
+            var choice=MessageBox.Show(this,
+                "TabZ stopped training and returned control to you. The game was left open.\n\n"+
+                "Retry the dashboard or cancel to close TabZ.\n\nDiagnostics: "+diagnostics,
+                "TabZ dashboard unavailable",MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning);
+            if(choice==DialogResult.Retry){
+                failed=recoveryQueued=false;autoAvailable=true;
+                if(controller!=null && controller.HasExited){controller.Dispose();controller=null;}
+                BeginView(true,false);
+            } else {Environment.ExitCode=1;Close();}
     }
     void Backend() {
         var python=Environment.GetEnvironmentVariable("TABZ_PYTHON");
         if(String.IsNullOrEmpty(python)) python="python.exe";
-        var p=new ProcessStartInfo(python,"-B -s -u ui/dashboard.py --shell="+Handle.ToInt64()){
+        var p=new ProcessStartInfo(python,"-B -s -u ui/dashboard.py --shell="+Handle.ToInt64()+(test?" --fixture":"")){
             WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
         p.EnvironmentVariables["PYTHONIOENCODING"]="utf-8";
-        controller=new Process {StartInfo=p,EnableRaisingEvents=true};
-        controller.OutputDataReceived+=(s,e)=>{
-            if(e.Data!=null && !closing && IsHandleCreated) BeginInvoke((Action)(()=>{
-                if(closing)return;
-                web.CoreWebView2.PostWebMessageAsJson(e.Data);
-                if(test && e.Data.Contains("\"config\"")) testing=true;
-            }));
+        var proc=new Process {StartInfo=p,EnableRaisingEvents=true};
+        controller=proc;
+        proc.OutputDataReceived+=(s,e)=>{
+            if(e.Data!=null) Later(()=>{
+                if(proc!=controller || failed || !booted || recoveryQueued)return;
+                try {
+                    var row=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(e.Data);
+                    if((string)row["kind"]=="config"){
+                        if(Convert.ToInt32(row["generation"])!=generation)return;
+                        Stage("controller");
+                    }
+                    web.CoreWebView2.PostWebMessageAsJson(e.Data);
+                } catch(Exception ex){Fail("bridge-"+ex.GetType().Name,ex.HResult);}
+            });
         };
-        controller.ErrorDataReceived+=(s,e)=>{if(test && e.Data!=null) Console.Error.WriteLine(e.Data);};
-        controller.Exited+=(s,e)=>{if(!closing && IsHandleCreated)BeginInvoke((Action)(()=>{if(!closing)Fail("TabZ controller stopped. Please reopen the dashboard.");}));};
-        controller.Start();controller.BeginOutputReadLine();controller.BeginErrorReadLine();
+        proc.ErrorDataReceived+=(s,e)=>{if(test && e.Data!=null)Console.Error.WriteLine("TabZ: controller stderr");};
+        proc.Exited+=(s,e)=>Later(()=>{if(controller==proc && !failed)Fail("controller-exited",proc.ExitCode);});
+        proc.Start();controllerPid=proc.Id;
+        proc.BeginOutputReadLine();proc.BeginErrorReadLine();
+    }
+    protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+        if(keyData==Keys.F8 && controller!=null) {
+            try{controller.StandardInput.WriteLine(json.Serialize(new {op="stop",generation=generation}));}
+            catch(Exception){Fail("stop-failed");}
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg,keyData);
     }
     void Receive(string text) {
-        if(closing || text.Length>4096)return;
+        if(closing || failed || recoveryQueued || text.Length>4096)return;
         try {
             var msg=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(text);
             string op=(string)msg["op"];
             if(op=="ready") {
-                if(ready)return;
-                ready=true;
-                Backend();
-                SendDock();timer.Start();return;
+                if(booted)return;
+                booted=true;
+                Stage("document");
+                if(controller==null)Backend();
+                controller.StandardInput.WriteLine(json.Serialize(new {op="hello",generation=generation,recovery=recovering}));
+                return;
             }
-            if(op=="tested" && test && testing){Verify();return;}
+            if(op=="bridgeReady" && booted && !ready && Convert.ToInt32(msg["generation"])==generation){
+                if(!(bool)msg["restored"])throw new InvalidOperationException();
+                ready=true;limit.Stop();
+                Stage(recovering?"restored":"connected");
+                recovering=false;
+                SendDock();timer.Start();
+                if(test && !testing){testing=true;Verify();}
+                return;
+            }
             if(op=="layout"){
                 slot=new Rectangle(Convert.ToInt32(msg["x"]),Convert.ToInt32(msg["y"]),Convert.ToInt32(msg["w"]),Convert.ToInt32(msg["h"]));
                 Place();return;
             }
+            if(!ready || Convert.ToInt32(msg["generation"])!=generation)return;
             if(op=="routes"){routes=(bool)msg["open"];Place();return;}
             if(op=="menu"){menu=!menu;Place();SendDock();return;}
             if(op=="open"){if(!test)Open();return;}
-            if(op=="start" && (!Attached || game==Zero || routes || menu))return;
-            if(op=="start" || op=="pause" || op=="stop" || op=="locks" || op=="reconnect")
+            if(op=="start" && (test || !Attached || game==Zero || routes || menu))return;
+            if(op=="start")autoAvailable=true;
+            if(op=="start" || op=="pause" || op=="stop" || op=="locks" || op=="reconnect" || op=="settings")
                 controller.StandardInput.WriteLine(System.Text.RegularExpressions.Regex.Replace(text,@"[^\u0000-\u007F]",
                     m=>"\\u"+((int)m.Value[0]).ToString("x4")));
-        } catch(Exception ex){problem=ex.Message; SendDock();}
+        } catch(Exception ex){Fail("message-"+ex.GetType().Name,ex.HResult);}
     }
     void SendDock() {
         if(!ready || closing)return;
         var value=json.Serialize(new {kind="dock",version=version,attached=Attached,game=game!=Zero,
             menu=menu,busy=launchWait>0,issue=problem});
-        if(previous!=value){web.CoreWebView2.PostWebMessageAsJson(value);previous=value;}
+        if(previous!=value){
+            try {web.CoreWebView2.PostWebMessageAsJson(value);previous=value;}
+            catch(Exception){Loss(CoreWebView2ProcessFailedKind.BrowserProcessExited,generation,null);}
+        }
     }
     void Open() {
         if(Attached || launchWait>0)return;
@@ -212,7 +406,7 @@ sealed class TabZ : Form {
     }
     void Attach(IntPtr h,int pid) {
         maximized=IsZoomed(h);
-        if(maximized || IsIconic(h))ShowWindow(h,9);
+        if(maximized || IsIconic(h))ShowWindow(h,4);
         if(!GetWindowRect(h,out saved) || Pid(h)!=pid)return;
         style=GetLong(h,-16);ext=GetLong(h,-20);
         launcherPid=pid;form=h;
@@ -250,7 +444,7 @@ sealed class TabZ : Form {
         if(!Attached)return;
         SetParent(form,Zero);SetLong(form,-16,style);SetLong(form,-20,ext);
         SetWindowPos(form,Zero,saved.x,saved.y,saved.Width,saved.Height,0x34);
-        ShowWindow(form,maximized?3:8);
+        ShowWindow(form,8);
     }
     async void Verify() {
         try {
@@ -270,6 +464,21 @@ sealed class TabZ : Form {
                     Box actual;GetWindowRect(game,out actual);
                     var expected=PointToScreen(new Point(slot.X+(slot.Width-960)/2,slot.Y+(slot.Height-608)/2));
                     if(!Attached || actual.x!=expected.X || actual.y!=expected.Y)throw new Exception("Native game alignment failed.");
+                    Stage("fixture");
+                    if(fault=="renderer" || fault=="browser" || fault=="failed-recovery"){
+                        var prior=generation;
+                        var pid=controllerPid;
+                        await web.CoreWebView2.ExecuteScriptAsync("fields[0].selectedIndex=1;settings()");
+                        await System.Threading.Tasks.Task.Delay(150);
+                        var kind=fault=="browser"?CoreWebView2ProcessFailedKind.BrowserProcessExited:CoreWebView2ProcessFailedKind.RenderProcessExited;
+                        Loss(kind,prior,null);Loss(kind,prior,null);
+                        for(int i=0;i<240 && !ready && !failed;i++)await System.Threading.Tasks.Task.Delay(75);
+                        if(failed || closing)return;
+                        if(!ready || generation!=prior+1 || pid!=controllerPid || !Attached)throw new Exception("Recovery failed");
+                        if(await web.CoreWebView2.ExecuteScriptAsync("fields[0].selectedIndex===1 && state.paused===true && !state.active && !state.keys && !state.mouse")!="true")
+                            throw new Exception("State recovery failed");
+                        Stage("recovery-checked");
+                    }
                     await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('routes').click()");
                     await System.Threading.Tasks.Task.Delay(250);
                     if(!routes || clip.Right>=0)throw new Exception("Route page occluded.");
@@ -281,11 +490,12 @@ sealed class TabZ : Form {
                 } finally {
                     Detach();
                     if(Pid(form)==fixture.Id)PostMessage(form,0x10,Zero,Zero);
+                    else if(!fixture.HasExited)fixture.CloseMainWindow();
                     form=game=Zero;
                 }
             }
-            Environment.ExitCode=0;Close();
-        } catch(Exception ex){Fail(ex.Message);}
+            Stage("verified");Environment.ExitCode=0;Close();
+        } catch(Exception ex){Fail("fixture-"+ex.GetType().Name,ex.HResult);}
     }
     void OnClosing(object sender,FormClosingEventArgs e) {
         if(closing)return;
@@ -296,16 +506,21 @@ sealed class TabZ : Form {
             if(choice==DialogResult.Cancel){e.Cancel=true;return;}
             endGame=choice==DialogResult.Yes;
         }
-        closing=true;timer.Stop();
+        closing=true;limit.Stop();Suspend();
         if(controller!=null)try{controller.StandardInput.Close();}catch{}
         Detach();
         if(endGame && Pid(form)==launcherPid)PostMessage(form,0x10,Zero,Zero);
+        DisposeView();
+        TraceEvent("closed","",Environment.ExitCode);
     }
     [STAThread]
     static void Main(string[] args) {
+        if(args.Contains("--contained") && (!args.Contains("--self-test") || Console.ReadLine()!="GO")){
+            Environment.ExitCode=2;return;
+        }
         SetProcessDPIAware();
         if(args.Contains("--fixture")){
-            using(var fixture=new Form {Opacity=0,ShowInTaskbar=false,Size=new Size(1040,740)}){
+            using(var fixture=new TestWindow {Opacity=0,ShowInTaskbar=false,Size=new Size(1040,740)}){
                 var panel=new Panel {Size=new Size(960,608),Location=new Point(26,68)};
                 fixture.Controls.Add(panel);
                 var limit=new Timer {Interval=15000};
@@ -320,7 +535,7 @@ sealed class TabZ : Form {
             if(!first){
                 foreach(var proc in Process.GetProcessesByName("TabZ")){
                     var h=proc.MainWindowHandle;
-                    if(h!=Zero && proc.MainWindowTitle==title){if(IsIconic(h))ShowWindow(h,9);SetForegroundWindow(h);break;}
+                    if(h!=Zero && proc.MainWindowTitle.StartsWith(title)){if(IsIconic(h))ShowWindow(h,4);FlashWindow(h,true);break;}
                 }
                 return;
             }

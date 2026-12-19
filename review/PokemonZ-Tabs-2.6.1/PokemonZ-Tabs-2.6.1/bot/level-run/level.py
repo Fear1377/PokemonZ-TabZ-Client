@@ -527,7 +527,7 @@ def fight(area, level, encounter=None, memory=None, previous_fight_ended=None):
     with (B / "level-fights.log").open("ab") as out:
         at = out.tell()
         if not (a.any and started()):
-            worker=subprocess.run([sys.executable, "-u", str(B.parent / ("levels/battle_any.py" if a.any else "levels/battle_loop.py")), "--target", "99", "--seconds", "400", *species],
+            worker=subprocess.run([sys.executable, "-u", str(B.parent / ("levels/battle_any.py" if a.any or CLIENT=="tabs" else "levels/battle_loop.py")), "--target", "99", "--seconds", "400", *species],
                                   stdout=out, stderr=subprocess.STDOUT, creationflags=NOWIN)
             if worker.returncode:
                 raise CombatProcessFailed(f"Combat worker exited with code {worker.returncode}. See level-fights.log.")

@@ -31,7 +31,7 @@ def tint_mask(rgb, colors):
     return (r[rgb[...,0]]&g[rgb[...,1]]&b[rgb[...,2]])!=0
 
 
-def analyse(frame, origin, radius=4, *, tints=None):
+def analyse(frame, origin, radius=None, *, tints=None):
     """Read movement and targeting paint around the active battler's ground tile."""
     if frame.size != (960,608):
         raise ValueError("Expected native 960x608 viewport.")
@@ -45,14 +45,19 @@ def analyse(frame, origin, radius=4, *, tints=None):
         move_colors+=(match('move'),match('hotmove'))
     aim=tint_mask(a,aim_colors)
     move=tint_mask(a,move_colors)
-    seen = {"aim": [], "movement": []}
+    seen = {"aim": [], "movement": [], "visible": [], "unknown": []}
     x0, y0 = origin
+    if radius is None:
+        radius = int(np.ceil(max(abs(x0),abs(840-x0))/64+max(abs(y0),abs(438-y0))/32))
     for u in range(-radius, radius + 1):
         for v in range(-radius, radius + 1):
             x = x0 + 32 * (u - v)
             y = y0 + 16 * (u + v)
             if not 30 <= x < 813 or not 35 <= y < 424 or (y>=370 and x<385):
+                if 0<=x<840 and 0<=y<438:
+                    seen['unknown'].append((u,v))
                 continue
+            seen['visible'].append((u,v))
             for label, mask in (("aim",aim),("movement",move)):
                 coverage = float(mask[y-13:y+14,x-26:x+27][INNER].mean())
                 if coverage >= 0.35:
@@ -73,7 +78,7 @@ if __name__ == "__main__":
     parser.add_argument("frame", type=Path)
     parser.add_argument("--origin", type=int, nargs=2, default=(480,256),
                         help="Budew ground diamond center, defaults to stationary player-centered captures.")
-    parser.add_argument("--radius", type=int, default=4)
+    parser.add_argument("--radius", type=int)
     args = parser.parse_args()
     with Image.open(args.frame) as im:
         print(json.dumps(analyse(im,args.origin,args.radius),separators=(",",":")))

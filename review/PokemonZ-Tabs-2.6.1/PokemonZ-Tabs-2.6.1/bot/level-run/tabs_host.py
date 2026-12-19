@@ -132,8 +132,13 @@ def off_input_desktop():
 
 class Here:
     """The desktop the app is already on. Used when the app itself starts the training in one of its tabs."""
-    def __init__(s): s.h = p.need(p.decl(p.user, "GetThreadDesktop", p.HANDLE, p.DWORD)(p.kern.GetCurrentThreadId()), "GetThreadDesktop")
-    top, kids, shot, send = hd.Desk.top, hd.Desk.kids, hd.Desk.shot, hd.Desk.send
+    def __init__(s,owners):
+        s.owners=owners
+        s.h=p.need(p.decl(p.user,"GetThreadDesktop",p.HANDLE,p.DWORD)(p.kern.GetCurrentThreadId()),"GetThreadDesktop")
+    def top(s):
+        # Do not query captions or controls of unrelated desktop applications.
+        return [(h,p.describe(h,False)) for h in p.all_windows(s.h,True) if pid_of(h) in s.owners]
+    kids, shot, send = hd.Desk.kids, hd.Desk.shot, hd.Desk.send
     def run(s, *_): raise RuntimeError("PokemonZ Tabs isn't open")
     def close(s): pass
 
@@ -147,7 +152,7 @@ class Host:
         s.original_pids = tuple(pid_of(h) for h in attached) if attached else ()
         if attached:
             s.attached = attached
-            s.desk = Here()
+            s.desk = Here(s.original_pids)
             s.at = (0, 0)
             s.lock = threading.Lock()
             s.g = attached[1]
@@ -360,6 +365,23 @@ class Host:
         v = [mine.GetSystemMetrics(i) for i in (76, 77, 78, 79)]
         return (r.right - r.left, r.bottom - r.top) != (v[2], v[3])
 
+    def in_front(s):
+        """Check the actual host root, including the WebView shell when docked."""
+        if not s.attached:
+            return False
+        front=mine.GetForegroundWindow()
+        root=mine.GetAncestor(p.HANDLE(s.attached[0]),2)
+        return bool(front and front==root)
+
+    def external_capture(s):
+        """Avoid changing another program's capture, even with a posted button press."""
+        if not s.attached or s.in_front():
+            return False
+        info=GUI();info.cb=C.sizeof(info)
+        if not mine.GetGUIThreadInfo(0,C.byref(info)):
+            return True
+        return bool(info.capture or info.move or info.menu or s.confined())
+
     def watched(s, act):
         """Do one input. If the person's game loses its hold on the mouse at that moment, stop everything and send nothing more."""
         if s.attached:
@@ -396,7 +418,7 @@ class Host:
         def act():
             s.post(h, 0x201, 1, l)
             try: time.sleep(.03)
-            finally: p.post(h, 0x202, 0, l)
+            finally: s.release(h, 0x202, 0, l)
         s.watched(act)
 
     def op_click(s, x, y):
@@ -410,7 +432,7 @@ class Host:
             try:
                 time.sleep(.03)
             finally:
-                p.post(h,0x205,0,l)
+                s.release(h,0x205,0,l)
         s.watched(act)
 
     def op_pointer(s): s.game(); return s.at
@@ -423,14 +445,48 @@ class Host:
             s.input_priority.check()
             s.relay_priority.check()
 
+    def owned_target(s,target):
+        """Accept embedded controls and native Dream Seeker dialogs only."""
+        if not s.attached:
+            return True
+        target=getattr(target,"value",target)
+        if not target or not mine.IsWindow(p.HANDLE(target)):
+            return False
+        pid=pid_of(target)
+        if not pid or pid not in s.original_pids:
+            return False
+        node=target
+        for _ in range(32):
+            if node in s.attached:
+                return True
+            parent=mine.GetAncestor(p.HANDLE(node),1)
+            if not parent or pid_of(parent)!=pid:
+                break
+            node=parent
+        name=C.create_unicode_buffer(64)
+        return bool(pid==s.original_pids[1] and p.win_class(node,name,64) and name.value=="#32770")
+
     def post(s, *args):
-        """Recheck after slow window lookups. Releases always use p.post directly."""
+        """Recheck after slow window lookups. Releases bypass pauses but recheck ownership."""
+        if s.attached and not getattr(s.input_source, "manual", False) and args[1] in (0x100,0x201,0x204,0xF5):
+            s.guard_action()
+        if s.attached:
+            if (not s.owned_target(args[0])
+                    or tuple(pid_of(h) for h in s.attached)!=s.original_pids):
+                raise ManualIntervention()
+            if args[1] in (0x200,0x201,0x204,0xF5) and s.external_capture():
+                time.sleep(.08)
+                raise ManualIntervention()
         if s.attached and not getattr(s.input_source, "manual", False):
             if args[1] in (0x100,0x201,0x204,0xF5):
-                s.guard_action()
                 s.check_manual_input()
             s.dashboard.check()
         return p.post(*args)
+
+    def release(s,target,*args):
+        if not s.owned_target(target):
+            return False
+        return p.post(target,*args)
 
     def op_manual_click(s, x, y):
         return s.manual_canvas(x, y, False)
@@ -454,7 +510,7 @@ class Host:
         local=W.POINT(start.x,start.y)
         if not mine.ScreenToClient(p.HANDLE(game),C.byref(local)):
             raise RuntimeError("The game window moved.")
-        target=child_at(p.HANDLE(game),local,3) or p.HANDLE(game)
+        target=child_at(p.HANDLE(game),local,3) or game
         if pid_of(target)!=pid_of(game):
             raise RuntimeError("The selected game control changed ownership.")
         def packed(x,y):
@@ -464,17 +520,17 @@ class Host:
             return ((pt.y&0xffff)<<16)|(pt.x&0xffff)
         a=packed(x1,y1); b=packed(x2,y2)
         def act():
-            if not p.post(target,0x200,0,a): return False
+            if not s.post(target,0x200,0,a): return False
             time.sleep(.06)
-            if not p.post(target,0x201,1,a): return False
+            if not s.post(target,0x201,1,a): return False
             try:
                 for step in range(1,13):
                     x=round(x1+(x2-x1)*step/12); y=round(y1+(y2-y1)*step/12)
-                    if not p.post(target,0x200,1,packed(x,y)): return False
+                    if not s.post(target,0x200,1,packed(x,y)): return False
                     time.sleep(.025)
                 time.sleep(.06)
             finally:
-                released = p.post(target,0x202,0,b)
+                released = s.release(target,0x202,0,b)
             return released
         return s.watched(act)
 
@@ -507,7 +563,7 @@ class Host:
                 try:
                     if hold: time.sleep(hold)
                 finally:
-                    released = p.post(window,0x205 if right else 0x202,0,packed)
+                    released = s.release(window,0x205 if right else 0x202,0,packed)
                 return released
             if pid_of(child)!=owner:
                 raise RuntimeError("The selected control changed ownership.")
@@ -525,8 +581,8 @@ class Host:
         control_id=p.decl(mine,"GetDlgCtrlID",C.c_int,p.HANDLE)
         for child, meta in children:
             if meta["visible"] and meta["class"].lower()=="button" and control_id(child)==QUEST_CLOSE_ID:
-                return bool(p.post(child,0xF5,0,0))
-        return bool(p.post(window,0x10,0,0))
+                return bool(s.post(child,0xF5,0,0))
+        return bool(s.post(window,0x10,0,0))
 
     def ally_panel(s):
         """The partner's move panel: an untitled 258x192 pop-up of this game. None when no partner is in a fight."""
@@ -608,22 +664,16 @@ class Host:
             if k["visible"] and k["class"] == "Static" and (r[2] - r[0], r[3] - r[1]) == (960, 448): return c
 
     def op_focus(s):
-        if s.attached: s.game(); return True   # never take the keyboard from the person
-        f = s.form(); mine.SetForegroundWindow(p.HANDLE(f))
-        for _ in range(10):
-            if s.focus_control(): return True
-            time.sleep(.1)
-        return bool(s.focus_control())
+        # Focus is owned by the user. We can only address an existing game.
+        return bool(s.game())
 
     def op_move(s, key, seconds):
         s.gentle()
         if not s.attached and (HERE / "mouse-trouble").exists(): raise RuntimeError("Stopped: Pokemon Z got in the way of the person's own game")
         if key not in VK or not 0 < seconds <= 5: raise ValueError("Unsupported key or hold time")
-        h = s.focus_control()
-        h = s.map_control() or h or s.game()   # the map takes posted keys without having the focus; other controls ignore arrows
+        h = s.map_control()
         if not h:
-            s.op_focus(); h = s.focus_control()
-            if not h: raise RuntimeError("Active window is not the 960x608 Pokemon Z game")
+            raise ManualIntervention()
         down = 1 | SCAN[key] << 16 | 1 << 24
         up = down | 1 << 30 | 1 << 31
         s.post(h, 0x100, VK[key], down)
@@ -634,7 +684,7 @@ class Host:
                     s.check_manual_input()
                 if now >= again: s.post(h, 0x100, VK[key], down | 1 << 30); again = now + .04   # a held key repeats
                 time.sleep(min(.02, end - now))
-        finally: p.post(h, 0x101, VK[key], up - (1 << 32))
+        finally: s.release(h, 0x101, VK[key], up - (1 << 32))
 
     def op_move_tiles(s,key,count):
         if key not in VK or not 1<=count<=5:
@@ -688,6 +738,19 @@ class Host:
             if label:=hd.text(c):
                 out.append((x,y,label))
         return out
+
+    def op_field_markers(s):
+        # Read only world-space labels. Chat and the party HUD cannot identify
+        # a wild unit. No label text leaves this process.
+        import re
+        sides={"wild":"hostile","hostile":"hostile","ally":"friendly","partner":"friendly",
+               "party":"friendly","player":"neutral","npc":"neutral","trainer":"neutral"}
+        cues=[]
+        for x,y,text in s.op_labels():
+            if 45<x<830 and 28<y<365 and len(text)<100 and "\n" not in text:
+                match=re.match(r"^\s*(wild|hostile|ally|partner|party|player|npc|trainer)\b",text,re.I)
+                if match:cues.append((x,y,sides[match[1].lower()]))
+        return cues
 
     def op_capture(s):
         return s.op_snap(), s.op_labels(hud_only=True)
@@ -763,7 +826,7 @@ class Host:
             x0,y0,x1,y1=meta["rect"]
             l=((y1-y0)//2 << 16) | ((x1-x0)//2)
             s.post(child,0x201,1,l)
-            p.post(child,0x202,0,l)
+            s.release(child,0x202,0,l)
 
         try:
             gx,gy = rect(h)[:2]

@@ -14,7 +14,7 @@ LIBS = ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll"
 FILES = (*LIBS, "WebView2Loader.dll", "LICENSE.txt", "TabZ.exe")
 
 
-def build(root=ROOT):
+def build(root=ROOT, out=None):
     sdk = root/"dist/webview2-sdk.zip"
     if not sdk.exists():
         sdk.parent.mkdir(exist_ok=True)
@@ -25,11 +25,14 @@ def build(root=ROOT):
         sdk.write_bytes(data)
     if hashlib.sha256(sdk.read_bytes()).hexdigest() != DIGEST:
         raise RuntimeError("Check the pinned WebView2 SDK in dist.")
-    out = root/"ui/host"
-    out.mkdir(exist_ok=True)
+    out = out or root/"ui/host"
+    out.mkdir(exist_ok=True,parents=True)
     with zipfile.ZipFile(sdk) as pkg:
         for name in [*("lib/net462/"+dll for dll in LIBS), "runtimes/win-x64/native/WebView2Loader.dll", "LICENSE.txt"]:
-            (out/Path(name).name).write_bytes(pkg.read(name))
+            data=pkg.read(name)
+            target=out/Path(name).name
+            if not target.exists() or target.read_bytes()!=data:
+                target.write_bytes(data)
     compiler = Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     subprocess.run([compiler,"/nologo","/platform:x64","/target:winexe","/optimize+","/codepage:65001",
         "/out:TabZ.exe","/r:System.Windows.Forms.dll","/r:System.Drawing.dll","/r:System.Web.Extensions.dll",

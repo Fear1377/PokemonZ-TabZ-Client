@@ -16,6 +16,7 @@ BOT = INSTALL / "bot"
 PYTHON = BOT / "python/python.exe"
 RUN = BOT / "level-run"
 STORE = Path(os.environ["LOCALAPPDATA"]) / "PokemonZFastRun"
+MOVE_DB = STORE / "knowledge" / "moves.sqlite3"
 HIDDEN = sp.CREATE_NO_WINDOW
 
 class Limits(C.Structure):
@@ -32,6 +33,7 @@ def api(name,result,*args):
 create=api("CreateJobObjectW",W.HANDLE,C.c_void_p,W.LPCWSTR)
 set_job=api("SetInformationJobObject",W.BOOL,W.HANDLE,C.c_int,C.c_void_p,W.DWORD)
 assign=api("AssignProcessToJobObject",W.BOOL,W.HANDLE,W.HANDLE)
+terminate_job=api("TerminateJobObject",W.BOOL,W.HANDLE,W.UINT)
 close=api("CloseHandle",W.BOOL,W.HANDLE)
 open_process=api("OpenProcess",W.HANDLE,W.DWORD,W.BOOL,W.DWORD)
 wait=api("WaitForSingleObject",W.DWORD,W.HANDLE,W.DWORD)
@@ -64,6 +66,18 @@ class Session:
         self.takeover=threading.Event()
         self.stopping=None
         self.offsets={}
+        self.revoked=threading.Event()
+        self.lifecycle=threading.Lock()
+
+    def revoke(self):
+        """Loss of control is a hard stop. The launcher and game are outside this job."""
+        self.revoked.set()
+        with self.lifecycle:
+            guard=self.guard
+            if guard:
+                guard._release()
+            if self.job:
+                terminate_job(self.job,1)
 
     def start(self,options,mouse=False,keyboard=False):
         if self.child or trainer_present():
@@ -72,22 +86,32 @@ class Session:
         self.offsets={p:p.stat().st_size if p.exists() else 0 for p in (self.console,self.log,self.fights)}
         try:
             self.job=create(None,None)
-            limits=Limits(flags=0x2000)  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            # Background workers must yield CPU to the desktop. Child processes
+            # inherit both the priority class and the job lifetime.
+            limits=Limits(flags=0x2000|0x20, priority=sp.BELOW_NORMAL_PRIORITY_CLASS)
             if not self.job or not set_job(self.job,9,C.byref(limits),C.sizeof(limits)):
                 raise C.WinError(C.get_last_error())
-            self.guard=InputGuard(*self.pair,self.takeover.set)
-            self.guard.set_locked(mouse,keyboard)
-            self.guard.start()
+            with self.lifecycle:
+                if self.revoked.is_set():
+                    raise RuntimeError("Dashboard control lost.")
+                self.guard=InputGuard(*self.pair,self.takeover.set)
+                self.guard.set_locked(mouse,keyboard)
+                self.guard.start()
             env=dict(os.environ,PZ_DASH_STOP=str(self.stopfile),PZ_INPUT_GUARD=self.guard.name,
+                     PZ_MOVE_DB=str(MOVE_DB),PZ_MOVE_WRITER="observer",PZ_CLIENT="tabs",
+                     OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1",
                      PYTHONIOENCODING="utf-8",PYTHONDONTWRITEBYTECODE="1")
             args=[PYTHON,"-s","-B","-u",RUN/"tab_train.py",*map(str,self.pair),*options]
             with self.console.open("ab") as out:
                 self.child=sp.Popen(args,cwd=RUN,stdin=sp.PIPE,stdout=out,stderr=sp.STDOUT,
-                                    env=env,creationflags=HIDDEN)
-            if not assign(self.job,int(self.child._handle)):
-                raise C.WinError(C.get_last_error())
-            self.child.stdin.write(b"G")
-            self.child.stdin.close()
+                                    env=env,creationflags=HIDDEN|sp.BELOW_NORMAL_PRIORITY_CLASS)
+            with self.lifecycle:
+                if self.revoked.is_set():
+                    raise RuntimeError("Dashboard control lost.")
+                if not assign(self.job,int(self.child._handle)):
+                    raise C.WinError(C.get_last_error())
+                self.child.stdin.write(b"G")
+                self.child.stdin.close()
         except Exception:
             self.close()
             raise
@@ -118,9 +142,10 @@ class Session:
             try:
                 self.stopfile.touch()
             finally:
-                if self.guard:
-                    self.guard.close()
-                    self.guard=None
+                with self.lifecycle:
+                    if self.guard:
+                        self.guard.close()
+                        self.guard=None
 
     def poll(self):
         if self.takeover.is_set():
@@ -135,9 +160,10 @@ class Session:
         try:
             self.stop()
         finally:
-            if self.job:
-                close(self.job)
-                self.job=None
+            with self.lifecycle:
+                if self.job:
+                    close(self.job)
+                    self.job=None
             if self.child and self.child.poll() is None:
                 try:
                     self.child.wait(timeout=.5)

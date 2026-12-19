@@ -102,11 +102,16 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
                 if stopped():
                     return False
                 nearby=ShoreMap.pack_size(points,(x,y))
+                from field_control import field_click
+                if not field_click(frame,(x,y),points,lambda im:field_targets(im,name,species),stopped):
+                    time.sleep(.12)
+                    frame=None
+                    recheck=True
+                    break
                 if encounter is not None:
                     encounter["xpLog"]=frame.info.get("hud",{}).get("xpLog",())
                     encounter["point"]=(int(x),int(y))
                     print(json.dumps(dict(msg="field target selected",area=name,point=encounter["point"])),flush=True)
-                fast_io.click(x,y)
                 search.tried.append((x,y))
                 wait_until=min(local_deadline,time.monotonic()+.35)
                 while time.monotonic()<wait_until and not stopped():

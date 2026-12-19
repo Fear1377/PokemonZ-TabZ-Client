@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.1.0-beta.4
+
+- Background training leaves desktop focus with you. The default settings install no input hooks. Each optional lock runs only while TabZ is active. Bring TabZ forward to use F8.
+- Inputs are posted to the attached game. Mouse actions wait when another app captures the pointer. A pending reconnect waits for TabZ to return to the foreground. Keep the game restored for capture.
+- The trainer and observer run below normal CPU priority. Preview encoding runs only when recording.
+- The WebView2 dashboard stops the worker if control is lost. Recovery requires a fresh view and a manual restart.
+- Test build with a shared move index, local observations and checks before selecting a card or target. Uncertain units, unmarked field sprites and stale turns can cause the trainer to wait. Learned move indicators are advisory and their use in planning is off by default.
+- Verified with isolated Windows fixtures and offline replays. Live multitasking, wild encounters and partner switches still need gameplay testing.
+
 ## 0.1.0-beta.3
 
 - The TabZ window uses Microsoft Edge WebView2 and hosts the interactive BYOND game pane. Sign in, play, train and view routes in the same window.

@@ -121,9 +121,11 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 <h2>Input locks</h2>
 <button class="switch" role="switch" aria-checked="false" id="mouse"><span class="fill">Mouse</span><small>Allowed</small><span class="track"></span></button>
 <button class="switch" role="switch" aria-checked="false" id="keys"><span class="fill">Keyboard</span><small>Allowed</small><span class="track"></span></button>
-<p class="help">Locks apply to the game during training. Press <kbd>F8</kbd> to stop and unlock both.</p>
+<p class="help">Locks apply while TabZ is active. With TabZ in front, press <kbd>F8</kbd> to stop and unlock both.</p>
 </div>
 <div class="section">
+<div id="storage" class="muted" style="color:#ffc678" role="alert" hidden>Knowledge not saved</div>
+<div id="combat" class="muted" style="overflow-wrap:anywhere;max-height:42px;overflow:auto"></div>
 <div id="status">Manual control</div>
 <div class="actions"><button id="start" class="primary" disabled>Start</button><button id="pause" disabled>Pause</button><button class="stop" id="stop" disabled>Stop</button></div>
 </div>
@@ -134,7 +136,7 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 <script>
 'use strict';
 const $=id=>document.getElementById(id), bridge=window.chrome.webview;
-const send=(op,other={})=>bridge.postMessage({op,...other});
+const send=(op,other={})=>bridge.postMessage({op,generation:config?.generation||0,...other});
 let config,fields=[],dock={},state={},map=false,controls=false;
 const compact=matchMedia('(max-width:1279px)');
 function bounds(){
@@ -162,6 +164,9 @@ function toggle(id,on){
 const on=id=>$(id).getAttribute('aria-checked')==='true';
 function build(c){
   config=c;
+  $('fields').replaceChildren();
+  toggle('record',!!c.record);
+  if(c.recovery)log('Paused','Dashboard restored. Confirm your current unit, then press Resume.');
   fields=[Object.keys(c.modes),c.areas,null,c.species,c.roles,c.quests,c.quests].map((vals,i)=>{
     const field=document.createElement(vals?'select':'input');
     if(vals)for(const value of vals)field.add(new Option(value,value));
@@ -197,6 +202,8 @@ function paint(){
   $('level').textContent=state.level?'Lv. '+state.level:'';
   $('hp').textContent=state.hp!=null?state.hp+' HP':'';
   $('status').textContent=state.status||'Manual control';
+  $('combat').textContent=state.combat||'';
+  $('storage').hidden=!state.knowledge_error;
   $('reconnect').disabled=!state.reconnect;
   $('start').disabled=!state.ready||!dock.game||dock.menu;
   $('start').textContent=state.paused?'Resume':'Start';
@@ -217,14 +224,18 @@ bridge.addEventListener('message',e=>{
   if(m.kind==='dock')dock=m;
   if(m.kind==='state')state=m;
   paint();
-  if(m.kind==='config'&&fields.length===7&&fields[0].options.length===8&&$('slot').offsetWidth>=950)send('tested');
+  if(m.kind==='config'&&fields.length===7&&fields[0].options.length>0){
+    bounds();send('bridgeReady',{restored:fields[0].value===m.defaults[0]});
+  }
 });
 $('open').onclick=()=>{ $('open').disabled=true;send('open'); };
 $('menu').onclick=()=>{view();send('menu');};
 $('routes').onclick=()=>view(true);
 $('play').onclick=()=>view();
 $('compact').onclick=()=>view(false,!controls);
-$('record').onclick=()=>toggle('record',!on('record'));
+const settings=()=>send('settings',{values:fields.map(el=>el.value),record:on('record')});
+$('fields').addEventListener('change',settings);
+$('record').onclick=()=>{toggle('record',!on('record'));settings();};
 for(const id of ['keys','mouse'])$(id).onclick=()=>{
   toggle(id,!on(id));send('locks',{mouse:on('mouse'),keys:on('keys')});
 };

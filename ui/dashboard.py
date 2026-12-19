@@ -1,12 +1,14 @@
 """TabZ controller. The WebView2 shell owns the UI and docks the native game."""
 import json
+import os
 import queue
+import re
 import subprocess as sp
 import sys
 import threading
 import time
 
-from session import HIDDEN, INSTALL, PYTHON, ROOT, Session
+from session import HIDDEN, INSTALL, MOVE_DB, PYTHON, ROOT, Session
 
 MODES = {"One wild battle":"single", "Combat assist":"assist", "Train to level":"level",
          "Find a Pokémon":"species", "Quest sequence":"quests", "Karp Kove to level 10":"kove-10",
@@ -49,6 +51,11 @@ def arguments(plan,area,level,species,role,first,last):
 
 def describe(row):
     name=row.get("msg") or row.get("event") or ""
+    if name=="decision":
+        def code(key):
+            value=str(row.get(key) or "unknown")
+            return value if re.fullmatch("[A-Za-z0-9:._-]{1,60}",value) else "unknown"
+        return " · ".join(code(key) for key in ("actor","move_id","ready","reason"))
     if name=="turn":
         return f"Turn {row.get('n','')}  ·  {len(row.get('foes') or [])} opponents"
     if name=="equipped loadout":
@@ -77,7 +84,7 @@ def emit(kind,**fields):
 
 
 class Controller:
-    def __init__(self,shell,send=emit):
+    def __init__(self,shell,send=emit,fixture=False):
         self.shell,self.send=shell,send
         self.run=self.reader=self.frame=self.recorder=None
         self.auto=self.sent=self.ticket=None
@@ -88,6 +95,61 @@ class Controller:
         self.events=queue.Queue()
         self.previous=self.last_state=self.outcome=None
         self.plan=""
+        self.fixture=fixture
+        self.control_lost=threading.Event()
+        self.generation=0
+        self.rebind=False
+        self.values=DEFAULTS.copy()
+        self.record=False
+        self.starting=None
+
+    def signal_loss(self):
+        # Called by the input pipe reader before processing queued UI commands.
+        self.control_lost.set()
+        session=self.run or self.starting
+        if session:
+            session.revoke()
+
+    def disconnect_reader(self):
+        reader,self.reader=self.reader,None
+        if reader and reader.poll() is None:
+            reader.terminate()
+            try:
+                reader.wait(timeout=1)
+            except sp.TimeoutExpired:
+                reader.kill()
+        self.retry=self.seen=0
+
+    def suspend(self):
+        self.signal_loss()
+        self.disconnect_reader()
+        self.frame=self.auto=self.sent=self.ticket=None
+        self.mouse=self.keys=False
+        self.rebind=self.paused=True
+        self.status="Paused · dashboard interrupted"
+        self.message="Waiting for control confirmation."
+        if self.run:
+            self.run.close()
+            self.run=None
+        self.finish_recording()
+
+    def handshake(self,cmd):
+        if cmd["generation"]<=self.generation:
+            return
+        self.generation=cmd["generation"]
+        if cmd.get("recovery"):
+            self.suspend()
+        self.last_state=None
+        self.control_lost.clear()
+        self.send("config",modes=MODES,areas=list(AREAS),species=list(SPECIES),roles=list(ROLES),
+                  quests=QUESTS,hints=HINTS,defaults=self.values,record=self.record,
+                  generation=self.generation,recovery=self.rebind)
+
+    def playable(self):
+        return bool(self.frame and not self.run and not self.frame.get("processing")
+                    and not self.control_lost.is_set() and not self.fixture
+                    and (not self.rebind or self.frame.get("actor_confirmed"))
+                    and time.monotonic()-self.seen<=3)
 
     def note(self,text):
         if text and self.previous!=text:
@@ -99,7 +161,7 @@ class Controller:
     def publish(self):
         frame=self.frame or {}
         data=dict(status=self.status,message=self.message,active=bool(self.run),
-            ready=bool(frame and not frame.get("processing") and not self.run),
+            ready=self.playable(),combat=frame.get("combat",""),knowledge_error=bool(frame.get("knowledge_error")),
             paused=self.paused,stopping=bool(self.run and self.run.stopping),
             area=frame.get("area"),hp=frame.get("hp"),level=frame.get("level"),
             mouse=self.mouse,keys=self.keys,auto=bool(self.auto),
@@ -110,7 +172,9 @@ class Controller:
 
     def monitor(self):
         self.reader=sp.Popen([PYTHON,"-s","-B","-u",ROOT/"ui/observe.py","--managed",f"--shell={self.shell}"],
-            cwd=ROOT,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,creationflags=HIDDEN)
+            cwd=ROOT,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,creationflags=HIDDEN|sp.BELOW_NORMAL_PRIORITY_CLASS,
+            env=dict(os.environ,PZ_MOVE_DB=str(MOVE_DB),PZ_MOVE_WRITER="observer",PZ_CLIENT="tabs",
+                     OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1"))
         def read(proc):
             for line in proc.stdout:
                 try:
@@ -121,6 +185,8 @@ class Controller:
         self.retry=time.monotonic()+6
 
     def observe(self,data):
+        if self.control_lost.is_set():
+            return
         self.seen=time.monotonic()
         valid=data.get("pair") and (data.get("area") or data.get("level"))
         self.frame=data if valid else None
@@ -136,9 +202,11 @@ class Controller:
                 self.auto=token
             self.note(data.get("error","Game view changed.")+" Control returned to you.")
         if valid:
-            if self.recorder and self.run and tuple(data["pair"])==self.run.pair:
+            if self.recorder and self.run and "preview" in data and tuple(data["pair"])==self.run.pair:
                 self.recorder.add(data)
-            self.message=("Turn at 0 · input on hold" if data.get("processing") else
+            self.message=("Waiting for another app to release the pointer" if data.get("external_capture") and self.run else
+                          "Turn at 0 · input on hold" if data.get("processing") else
+                          "Waiting for control confirmation" if self.rebind and not data.get("actor_confirmed") else
                           "Dialogue open" if data.get("dialog") else "Live")
         elif remaining:
             self.message=(f"One reconnect in {remaining}s. Stop cancels." if self.auto else
@@ -147,10 +215,13 @@ class Controller:
             self.message=data.get("recovery") or ("Requesting reconnect…" if token and token==self.sent else
                 data.get("error","Choose a character in the game."))
         if self.auto and self.ticket==self.auto and not self.run:
-            self.reconnect()
+            if data.get("foreground",True):
+                self.reconnect()
+            else:
+                self.message="Return to TabZ to reconnect. Stop cancels."
 
     def reconnect(self):
-        if self.run or not self.ticket or self.ticket==self.sent:
+        if self.control_lost.is_set() or self.run or not self.ticket or self.ticket==self.sent:
             return
         self.sent=self.ticket
         self.ticket=self.auto=None
@@ -162,23 +233,31 @@ class Controller:
             self.note("Observer unavailable. Reopen the game.")
 
     def start(self,cmd):
-        if self.run or not self.frame or self.frame.get("processing") or time.monotonic()-self.seen>3:
+        if not self.playable():
             return
         values=cmd["values"]
         if not isinstance(values,list) or len(values)!=7 or not all(isinstance(v,str) for v in values):
             return
         args=arguments(*values)
+        self.values,self.record=values,cmd.get("record") is True
         try:
             if cmd.get("record") is True:
                 from record_run import Recording
                 self.recorder=Recording(ROOT)
-                self.recorder.add(self.frame)
+                self.reader.stdin.write(b"record-on\n")
+                self.reader.stdin.flush()
             session=Session(self.frame["pair"])
+            self.starting=session
+            if self.control_lost.is_set():
+                raise RuntimeError("Dashboard interrupted.")
             session.start(args,self.mouse,self.keys)
+            self.run=session
         except Exception:
             self.finish_recording()
             raise
-        self.run=session
+        finally:
+            self.starting=None
+        self.rebind=False
         self.plan=MODES[values[0]]
         self.outcome=None
         self.paused=False
@@ -188,6 +267,12 @@ class Controller:
     def finish_recording(self):
         if self.recorder:
             rec,self.recorder=self.recorder,None
+            if self.reader:
+                try:
+                    self.reader.stdin.write(b"record-off\n")
+                    self.reader.stdin.flush()
+                except (OSError,ValueError):
+                    pass
             rec.finish()
             self.note("Saved in recordings / "+rec.path.name)
 
@@ -202,7 +287,17 @@ class Controller:
 
     def command(self,cmd):
         op=cmd.get("op")
-        if op=="start":
+        if op=="suspend":
+            self.suspend()
+        elif op=="hello":
+            self.handshake(cmd)
+        elif self.control_lost.is_set() or cmd.get("generation",0)!=self.generation:
+            return
+        elif op=="settings":
+            values=cmd.get("values")
+            if isinstance(values,list) and len(values)==7 and all(isinstance(v,str) and len(v)<100 for v in values):
+                self.values,self.record=values,cmd.get("record") is True
+        elif op=="start":
             self.start(cmd)
         elif op=="reconnect":
             self.reconnect()
@@ -239,20 +334,24 @@ class Controller:
         self.finish_recording()
 
     def loop(self):
+        self.control_lost.set()
         def commands():
             try:
                 for line in sys.stdin:
-                    self.events.put(("cmd",json.loads(line)))
+                    cmd=json.loads(line)
+                    if cmd.get("op")=="suspend":
+                        self.signal_loss()
+                    self.events.put(("cmd",cmd))
             finally:
+                self.signal_loss()
                 self.events.put(("exit",None))
         threading.Thread(target=commands,daemon=True).start()
-        self.send("config",modes=MODES,areas=list(AREAS),species=list(SPECIES),roles=list(ROLES),
-                  quests=QUESTS,hints=HINTS,defaults=DEFAULTS)
         try:
             while True:
                 try:
                     now=time.monotonic()
-                    if (not self.reader or self.reader.poll() is not None) and now>=self.retry:
+                    if (not self.fixture and not self.control_lost.is_set() and
+                            (not self.reader or self.reader.poll() is not None) and now>=self.retry):
                         self.monitor()
                     try:
                         source,data=self.events.get(timeout=.1)
@@ -267,8 +366,9 @@ class Controller:
                     if self.reader and now>self.retry and now-self.seen>6:
                         self.reader.kill()
                         self.observe({"error":"Waiting for game view…"})
-                    self.poll()
-                    self.publish()
+                    if not self.control_lost.is_set():
+                        self.poll()
+                        self.publish()
                 except (BrokenPipeError,EOFError):
                     break
                 except Exception as error:
@@ -282,8 +382,7 @@ class Controller:
         finally:
             if self.run:
                 self.run.close()
-            if self.reader and self.reader.poll() is None:
-                self.reader.terminate()
+            self.disconnect_reader()
             self.finish_recording()
 
 
@@ -291,4 +390,4 @@ if __name__=="__main__":
     shell=int(sys.argv[1].split("=",1)[1])
     if shell<=0:
         raise SystemExit("Start TabZ with start-dashboard.cmd.")
-    Controller(shell).loop()
+    Controller(shell,fixture="--fixture" in sys.argv).loop()

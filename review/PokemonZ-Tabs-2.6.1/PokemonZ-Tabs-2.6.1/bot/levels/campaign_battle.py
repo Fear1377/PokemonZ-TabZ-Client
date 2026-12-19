@@ -267,7 +267,7 @@ def adaptive_view(watch, foes, record_event, rank, prefer_beedrill=False, snap=N
     at=lambda q:(origin[0]+32*(q['du']-q['dv']),origin[1]+16*(q['du']+q['dv']))
     owning=lambda frame:turn_owner(frame)==actor
     def points(frame,o):
-        tiles=analyse(familiar_overlays(frame),o,radius=7,tints=V.tints(watch.floor) if watch.floor is not None else None)
+        tiles=analyse(familiar_overlays(frame),o,tints=V.tints(watch.floor) if watch.floor is not None else None)
         occupied=set(foes)|set(getattr(phase,"friendly_tiles",()))
         tiles['movement']=[p for p in tiles['movement'] if (p['u'],p['v']) not in occupied]
         return tiles
@@ -467,6 +467,11 @@ def adaptive_view(watch, foes, record_event, rank, prefer_beedrill=False, snap=N
         phase.centered_partner=centered_partner
         phase.read_cards=lambda f:partner_loadout(panel_at(f))
         phase.select_card=lambda card:fast_io.ally_click(card.slot)
+    if play.TABS:
+        from combat_runtime import Boundary
+        if not hasattr(watch,"boundary"):
+            watch.boundary=Boundary()
+        watch.boundary.wrap(phase,foes)
     return phase
 
 
@@ -694,7 +699,7 @@ def fight(seconds=400, prefer_beedrill=False, emit=None, target=None, move_on_ex
         now=time.monotonic()
         roster=gauges(im)
         mode=turn_owner(im,roster)
-        variable=mode=="ally" or not proven_drain_loadout(im,s)
+        variable=play.TABS or mode=="ally" or not proven_drain_loadout(im,s)
         new_turn = gate.observe(mode is not None, s["pp"] if mode=="me" else None, now,variable=variable,actor=mode)
         mine=[q for t,_,q in roster if t=="green"]
         progress=(tuple(mine),tuple(q for t,_,q in roster if t=="red"))
@@ -752,7 +757,7 @@ def fight(seconds=400, prefer_beedrill=False, emit=None, target=None, move_on_ex
                 position=_ally.get("own",{}).get("me",(0,0))
                 step=sight.choose(reachable,position,w.N if "me" in _ally.get("own",{}) else None)
                 if step is not None:
-                    fast_io.click(*reachable[step])
+                    (phase.click if dynamic else fast_io.click)(*reachable[step])
                     settled(mp)
                     remaining=level_badge.mp_value(capture())
                     record_event("two-turn sight recovery",point=reachable[step],beforeMP=mp,afterMP=remaining,
@@ -766,7 +771,7 @@ def fight(seconds=400, prefer_beedrill=False, emit=None, target=None, move_on_ex
                         w=None
                         record_event("reacquiring arena after blocked attack turns",who=mode,turn=turn)
                     gate.ended=True
-                    fast_io.click(480,525)
+                    (phase.click if dynamic else fast_io.click)(480,525)
                     record_event("ended turn without a reliable arena view",pp=pp,mp=mp)
             time.sleep(.065)
             continue
@@ -865,7 +870,7 @@ def fight(seconds=400, prefer_beedrill=False, emit=None, target=None, move_on_ex
                     w=None
                     record_event("reacquiring arena after blocked attack turns",who=mode,turn=turn)
                 gate.ended=True
-                fast_io.click(480,525)
+                phase.click(480,525)
                 record_event("ended the turn after checking the equipped cards",who=mode,
                              pp=action.available_pp(latest,phase),mp=phase.mp(latest),reason=action.end_reason)
             time.sleep(.045)

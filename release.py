@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from ui import build_shell
+from ui import build_shell, webview_harness
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
@@ -74,10 +74,15 @@ def smoke(root):
         subprocess.run([exe, '-B', '-s', *args], cwd=root/directory, env=env, check=True)
     run('ui', '-c', 'import dashboard, record_run; assert dashboard.INSTALL.joinpath("PokemonZTabs.exe").is_file()', engine=False)
     shell = root/'ui/host/TabZ.exe'
-    if not shell.exists():
-        build_shell.build(root)
-    subprocess.run([shell,'--self-test'],cwd=root,check=True,timeout=30,env=dict(env,TABZ_PYTHON=sys.executable))
+    if root==ROOT:
+        (root/'dist').mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root/'dist') as stage:
+            build_shell.build(root, Path(stage))
+            webview_harness.check(root,env,shell=Path(stage)/'TabZ.exe')
+    else:
+        webview_harness.check(root,env,shell=shell)
     run('ui', '-c', 'import observe, level, tab_train, scipy; assert observe.BOT.joinpath("../world-routes/index.html").is_file()')
+    run(BOT/'levels','-c','from move_index import index; i=index(); assert len(i.definitions)>=902 and i.fact(i.resolve("Secret Power"),"cooldown")==2')
 
 
 def test(root):
@@ -98,7 +103,7 @@ def ship(path):
     if path.name.startswith('test_') or 'fixtures' in path.parts or path.name.startswith('fixture-'):
         return False
     if path.is_relative_to('ui'):
-        return path.name=='client.html' or (path.suffix == '.py' and path.name!='build_shell.py')
+        return path.name=='client.html' or (path.suffix == '.py' and path.name not in {'build_shell.py','webview_harness.py'})
     if path.is_relative_to(INSTALL):
         return True
     return path.as_posix() in {'VERSION','CHANGELOG.md','start-dashboard.cmd','start-dashboard.ps1'}
@@ -117,9 +122,9 @@ def build():
     dist = ROOT/'dist'
     dist.mkdir(exist_ok=True)
     output = dist/f'TabZ-v{version}-win64.zip'
-    browser_files=build_shell.build(ROOT)
     with tempfile.TemporaryDirectory(dir=dist) as temp:
         folder = Path(temp).resolve()
+        browser_files=build_shell.build(ROOT,folder)
         package = folder/output.name
         with ZipFile(io.BytesIO(git('archive','--format=zip','HEAD'))) as source:
             with ZipFile(package, 'w', compression=ZIP_DEFLATED) as z:
@@ -132,7 +137,7 @@ def build():
                 for p in runtime:
                     z.write(ROOT/p, p.as_posix())
                 for p in browser_files:
-                    z.write(p,p.relative_to(ROOT).as_posix())
+                    z.write(p,'ui/host/'+p.name)
                 z.writestr('START HERE.txt',source.read('ui/README.txt'))
                 z.writestr('REVISION.txt', git('rev-parse','HEAD'))
             # Try the exact release first, then restore only developer files and test.
@@ -152,7 +157,7 @@ def build():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('test','build','restore'))
+    parser.add_argument('command', choices=('test','build','restore','webview-test'))
     parser.add_argument('archive', type=Path, nargs='?')
     args = parser.parse_args()
     if args.command == 'restore':
@@ -161,5 +166,12 @@ if __name__ == '__main__':
         restore(args.archive, ROOT)
     elif args.command == 'test':
         test(ROOT)
+    elif args.command == 'webview-test':
+        import json
+        (ROOT/'dist').mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT/'dist') as stage:
+            build_shell.build(ROOT,Path(stage))
+            results=webview_harness.qualify(ROOT,Path(stage)/'TabZ.exe')
+        (ROOT/'dist/webview-trials.json').write_text(json.dumps(results,indent=2),encoding="utf8")
     else:
         build()

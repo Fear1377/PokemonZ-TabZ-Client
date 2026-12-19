@@ -232,7 +232,7 @@ def finish_equipped_turn(action,phase,watch,targets,started):
     mp=phase.mp(frame)
     reacquire=action.blocked_pass(frame,phase,targets)
     _ally["ended"]=started
-    fast_io.click(480,525)
+    phase.click(480,525)
     record("ended the turn after checking the equipped cards",who=phase.actor,pp=pp,mp=mp,reason=action.end_reason)
     return reacquire
 
@@ -314,7 +314,7 @@ def main():
             flanked=False;move_palette_due=0.
             approach_steps=0;approach_closed=False
             record("turn",n=turn,actor=mode,health=health,hp=mine,foes=reds(im),
-                   log=(im.info.get("hud",{}).get("log") or "")[-200:])
+                   logEntries=len(im.info.get("hud",{}).get("log") or ()))
         if _ally.get("ended")==own0:
             time.sleep(.05)
             continue
@@ -322,7 +322,7 @@ def main():
         p=s["budew"][0] if len(s["budew"])==1 else dict(x=476,y=241);pp,mp=s["pp"],level_badge.mp_value(im);ox,oy=grid_origin(p)
         at=lambda q:(ox+32*(q["du"]-q["dv"]),oy+16*(q["du"]+q["dv"]))
         if w is None:w=V.Watch({'Bug Bite Forest':V.FOREST,'Mellow Meadow':V.MEADOW}.get(im.info.get('hud',{}).get('map')),arena_floor=kove)
-        dynamic=mode=="ally" or not proven_drain_loadout(im,s)
+        dynamic=play.TABS or mode=="ally" or not proven_drain_loadout(im,s)
         if dynamic:
             p=CASTER;ox,oy=grid_origin(p)
         foes=w.look(im,p) if w.scenery else rare_look.look(w,im,p)      # other maps (Blue Nest Pass...): sprites by their rare colours

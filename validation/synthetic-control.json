@@ -1,0 +1,23 @@
+{
+  "source": "Synthetic tracks only. No vision, game or live control.",
+  "field": {
+    "actionable": 100,
+    "correct": 100,
+    "wrong": 0,
+    "missed": 0,
+    "switches": 24,
+    "ambiguous": 20,
+    "held": 20,
+    "policy_p95_ms": 0.082
+  },
+  "battle": {
+    "actionable": 100,
+    "correct": 100,
+    "wrong": 0,
+    "missed": 0,
+    "switches": 24,
+    "ambiguous": 20,
+    "held": 20,
+    "policy_p95_ms": 0.082
+  }
+}

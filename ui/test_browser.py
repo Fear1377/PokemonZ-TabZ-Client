@@ -32,6 +32,17 @@ class Bridge(unittest.TestCase):
         self.c.command(dict(op='reconnect'))
         self.assertEqual(self.c.reader.stdin.getvalue(),b'tab1\n')
 
+    def test_reconnect_waits_for_tabz_in_front(self):
+        self.active()
+        self.c.observe(dict(self.failure,remaining=1))
+        self.c.run=None
+        for _ in range(3):
+            self.c.observe(dict(self.failure,foreground=False))
+            self.assertFalse(self.c.reader.stdin.getvalue())
+            self.assertIn('Return to TabZ',self.c.message)
+        self.c.observe(dict(self.failure,foreground=True))
+        self.assertEqual(self.c.reader.stdin.getvalue(),b'tab1\n')
+
     def test_stop_cancels_and_releases(self):
         self.active()
         self.c.command(dict(op='locks',mouse=True,keys=False))

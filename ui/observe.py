@@ -7,6 +7,7 @@ import queue
 import threading
 import uuid
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -40,14 +41,23 @@ def windows(shell=None):
                     matches.append((f,g))
     return matches
 
-def read_game(pair, host):
+def read_game(pair, host, watcher=None, recording=False):
     if mine.IsIconic(p.HANDLE(pair[0])):
         raise RuntimeError("Restore the minimized game to continue.")
+    captured=time.monotonic()
     labels, pixels, enabled = host.op_observe()
     if not enabled:
         raise RuntimeError("Close the game dialog to continue.")
     im = Image.frombytes("RGB",(960,608),pixels,"raw","BGRX")
-    state = dict(pair=pair, processing=host.zero)
+    state = dict(pair=pair, processing=host.zero,external_capture=host.external_capture())
+    if watcher is not None:
+        import tabs_io
+        tabs_io.annotate(im,labels,enabled,captured)
+        try:
+            state.update(watcher.read(im,host.op_ally_moves()))
+        except Exception:
+            watcher.reset()
+            state.update(actor_confirmed=False,knowledge_error=True,combat="Waiting for control confirmation")
     for x,y,value in labels:
         t=value.strip()
         if 845<=x<=880 and 58<=y<=72 and t:
@@ -58,10 +68,10 @@ def read_game(pair, host):
             state['hp']=int(t)
         elif t=="Ok" and x<400 and 370<=y<=445:
             state["dialog"]=True
-    # Transfer the full game view to the dashboard in memory only.
-    stream=io.BytesIO()
-    im.save(stream,"PNG",compress_level=1)
-    state["preview"]=base64.b64encode(stream.getvalue()).decode()
+    if recording:
+        stream=io.BytesIO()
+        im.save(stream,"PNG",compress_level=1)
+        state["preview"]=base64.b64encode(stream.getvalue()).decode()
     return state
 
 class PendingReconnect:
@@ -78,8 +88,9 @@ class PendingReconnect:
             self.ticket = uuid.uuid4().hex
             self.since = now
         remaining = 0 if host.zero else max(0, RETRY_SECONDS - (now-self.since))
+        foreground=not getattr(host,"foreground_reconnect",False) or host.in_front()
         while not commands.empty():
-            if commands.get_nowait() != self.ticket or remaining or self.result:
+            if commands.get_nowait() != self.ticket or remaining or self.result or not foreground:
                 continue
             self.result = "Could not reconnect. Reopen the game tab."
             try:
@@ -87,18 +98,27 @@ class PendingReconnect:
                     self.result = "Reconnect requested. Check the game tab and select your character if prompted."
             except (OSError, RuntimeError):
                 self.result = "Game tab unavailable. Reopen it before restarting."
-        return dict(error=message,disconnected=True,pair=host.attached,remaining=remaining,
+        return dict(error=message,disconnected=True,pair=host.attached,remaining=remaining,foreground=foreground,
                     reconnect=None if self.result else self.ticket, recovery=self.result)
 
 
 def watch(once=False, managed=False, shell=None):
     pair=host=None
+    watcher=None
+    enabled=managed  # Scene confirmation is still needed when move observation is disabled.
     pending=PendingReconnect()
     commands=queue.SimpleQueue()
+    recording=threading.Event()
     if managed:
         def listen():
             for line in sys.stdin:
-                commands.put(line.strip())
+                token=line.strip()
+                if token=="record-on":
+                    recording.set()
+                elif token=="record-off":
+                    recording.clear()
+                else:
+                    commands.put(token)
         threading.Thread(target=listen,daemon=True).start()
     while True:
         try:
@@ -111,11 +131,27 @@ def watch(once=False, managed=False, shell=None):
                 pair=found[0]
                 pending.reset()
                 host=Host(None,None,pair)
-            state=read_game(pair,host)
+                host.foreground_reconnect=True
+                if watcher:
+                    watcher.close()
+                    watcher=None
+                if enabled:
+                    try:
+                        from passive_moves import PassiveMoves
+                        watcher=PassiveMoves(pair)
+                    except Exception:
+                        watcher=None
+            state=read_game(pair,host,watcher,recording.is_set())
+            if enabled and watcher is None:
+                state.update(knowledge_error=True,actor_confirmed=False)
             pending.reset()
         except GameUnavailable as error:
+            if watcher:
+                watcher.reset()
             state=pending.report(host,str(error),commands,time.monotonic())
         except Exception as error:
+            if watcher:
+                watcher.reset()
             pending.reset()
             state={"error":str(error)}
         if once:

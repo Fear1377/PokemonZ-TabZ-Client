@@ -83,4 +83,7 @@ def request(host):
     # previous frame if the game advanced or the tab changed in the meantime.
     if not host.still_disconnected() or not valid():
         return False
+    # The native client may open a character picker on reconnect.
+    if getattr(host,"foreground_reconnect",False) and not host.in_front():
+        return False
     return bool(p.post(*action,0))

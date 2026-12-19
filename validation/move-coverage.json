@@ -1,0 +1,3497 @@
+{
+  "compact_alias_conflicts": {},
+  "dm_includes": [
+    "Abilities.dm",
+    "Attacks.dm",
+    "Dependencies.dm",
+    "Main.dm"
+  ],
+  "dm_trace": {
+    "area": [
+      [
+        "Attacks.dm:284",
+        "/techs/Fly/Skill",
+        "U.AOE(AreaOfAttack)"
+      ],
+      [
+        "Attacks.dm:286",
+        "/techs/Fly/Skill",
+        "for(var/turf/T in U.attackarea)"
+      ],
+      [
+        "Attacks.dm:319",
+        "/techs/DrillPeck/Skill",
+        "for(var/turf/T in block(locate(U.x,U.y,U.z),locate(O.x,O.y,O.z)))"
+      ],
+      [
+        "Attacks.dm:340",
+        "/techs/Spikes/Skill",
+        "U.AOE(AreaOfAttack)"
+      ],
+      [
+        "Attacks.dm:342",
+        "/techs/Spikes/Skill",
+        "var/turf/T = pick(U.attackarea)"
+      ],
+      [
+        "Attacks.dm:343",
+        "/techs/Spikes/Skill",
+        "U.attackarea -= T"
+      ],
+      [
+        "Attacks.dm:345",
+        "/techs/Spikes/Skill",
+        "T = pick(U.attackarea)"
+      ],
+      [
+        "Attacks.dm:549",
+        "/techs/DarkVoid/Skill",
+        "U.AOE(AreaOfAttack)"
+      ],
+      [
+        "Attacks.dm:552",
+        "/techs/DarkVoid/Skill",
+        "for(var/turf/T in U.attackarea)"
+      ],
+      [
+        "Attacks.dm:578",
+        "/techs/HydroPump/Skill",
+        "var/list/blockT = block(locate(U.x,U.y,U.z),locate(O.x,O.y,O.z))"
+      ],
+      [
+        "Attacks.dm:608",
+        "/techs/PetalBlizzard/Skill",
+        "U.attackarea = GetArea(O,src.SquareSize,0,\"Self Square\")"
+      ],
+      [
+        "Attacks.dm:609",
+        "/techs/PetalBlizzard/Skill",
+        "for(var/turf/Tu in U.attackarea)"
+      ],
+      [
+        "Attacks.dm:630",
+        "/techs/Surf/Skill",
+        "U.attackarea = GetArea(O,src.SquareSize,0,\"Square\",Ref=U)"
+      ],
+      [
+        "Attacks.dm:631",
+        "/techs/Surf/Skill",
+        "for(var/turf/Tu in U.attackarea)"
+      ],
+      [
+        "Dependencies.dm:198",
+        "/GetArea",
+        "for(var/turf/t in view(A,X))"
+      ],
+      [
+        "Dependencies.dm:240",
+        "/GetArea",
+        "for(var/turf/T in oview(distance,A))"
+      ],
+      [
+        "Dependencies.dm:244",
+        "/GetArea",
+        "for(var/turf/T in oview(subtract,A))"
+      ],
+      [
+        "Dependencies.dm:248",
+        "/GetArea",
+        "for(var/turf/T in view(distance,A))"
+      ],
+      [
+        "Dependencies.dm:251",
+        "/GetArea",
+        "for(var/turf/T in view(subtract,A))"
+      ]
+    ],
+    "decrement": [],
+    "impact": [
+      [
+        "Abilities.dm:22",
+        "/Abilities/Static/Use",
+        "M.StatusEffect(P,\"Paralyze\",15)"
+      ],
+      [
+        "Abilities.dm:100",
+        "/Abilities/BadDreams/Use",
+        "P.PureDamage(N,round(N.HP.max/8))"
+      ],
+      [
+        "Abilities.dm:111",
+        "/Abilities/DrySkin/Use",
+        "P.PureDamage(P,round(P.HP.max/8))"
+      ],
+      [
+        "Attacks.dm:55",
+        "/techs/BodySlam/Skill",
+        "T.StatusEffect(U,\"Paralyze\",U.AbiProbCheck(30,T))"
+      ],
+      [
+        "Attacks.dm:56",
+        "/techs/BodySlam/Skill",
+        "U.Damage(T,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:75",
+        "/techs/FireFang/Skill",
+        "T.StatusEffect(U,\"Burn\",U.AbiProbCheck(10,T))"
+      ],
+      [
+        "Attacks.dm:76",
+        "/techs/FireFang/Skill",
+        "T.StatusEffect(U,\"Flinch\",U.AbiProbCheck(10,T))"
+      ],
+      [
+        "Attacks.dm:77",
+        "/techs/FireFang/Skill",
+        "U.Damage(T,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:97",
+        "/techs/SecretPower/Skill",
+        "U.Damage(T,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:104",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Sleep\",100,rand(1,3))"
+      ],
+      [
+        "Attacks.dm:106",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Flinch\",100)"
+      ],
+      [
+        "Attacks.dm:108",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Paralyze\",100)"
+      ],
+      [
+        "Attacks.dm:110",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Poison\",100)"
+      ],
+      [
+        "Attacks.dm:112",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Badly Poison\",100)"
+      ],
+      [
+        "Attacks.dm:114",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Burn\",100)"
+      ],
+      [
+        "Attacks.dm:116",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Freeze\",100)"
+      ],
+      [
+        "Attacks.dm:118",
+        "/techs/SecretPower/Skill",
+        "T.StatusEffect(U,\"Confuse\",100)"
+      ],
+      [
+        "Attacks.dm:165",
+        "/techs/DoubleEdge/Skill",
+        "U.Damage(T,src.Power,src,recoil=3)"
+      ],
+      [
+        "Attacks.dm:186",
+        "/techs/FuryAttack/Skill",
+        "U.Damage(T,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:203",
+        "/techs/Absorb/Skill",
+        "U.Damage(T,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:232",
+        "/techs/HeatCrash/Skill",
+        "U.Damage(T, FalsePower, src)"
+      ],
+      [
+        "Attacks.dm:250",
+        "/techs/AerialAce/Skill",
+        "U.Damage(T,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:289",
+        "/techs/Fly/Skill",
+        "U.Damage(M,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:324",
+        "/techs/DrillPeck/Skill",
+        "U.Damage(M,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:386",
+        "/techs/Toxic/Skill",
+        "T.StatusEffect(U,\"Badly Poison\",100)"
+      ],
+      [
+        "Attacks.dm:404",
+        "/techs/Hypnosis/Skill",
+        "T.StatusEffect(U,\"Sleep\",100,rand(1,3))"
+      ],
+      [
+        "Attacks.dm:443",
+        "/techs/BellyDrum/Skill",
+        "U.PureDamage(U,LifeDrain)"
+      ],
+      [
+        "Attacks.dm:473",
+        "/techs/Recover/Skill",
+        "U.Heal(T,round(heal))"
+      ],
+      [
+        "Attacks.dm:556",
+        "/techs/DarkVoid/Skill",
+        "M.StatusEffect(U,\"Sleep\",100,rand(1,3))"
+      ],
+      [
+        "Attacks.dm:557",
+        "/techs/DarkVoid/Skill",
+        "spawn(5)U.Damage(M,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:588",
+        "/techs/HydroPump/Skill",
+        "U.Damage(M,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:613",
+        "/techs/PetalBlizzard/Skill",
+        "U.Damage(M,src.Power,src)"
+      ],
+      [
+        "Attacks.dm:635",
+        "/techs/Surf/Skill",
+        "U.Damage(M,src.Power,src)"
+      ]
+    ],
+    "parent": [
+      [
+        "Attacks.dm:51",
+        "/techs/BodySlam/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:71",
+        "/techs/FireFang/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:91",
+        "/techs/SecretPower/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:162",
+        "/techs/DoubleEdge/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:180",
+        "/techs/FuryAttack/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:200",
+        "/techs/Absorb/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:216",
+        "/techs/HeatCrash/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:247",
+        "/techs/AerialAce/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:270",
+        "/techs/Fly/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:315",
+        "/techs/DrillPeck/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:337",
+        "/techs/Spikes/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:381",
+        "/techs/Toxic/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:399",
+        "/techs/Hypnosis/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:416",
+        "/techs/DragonDance/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:438",
+        "/techs/BellyDrum/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:467",
+        "/techs/Recover/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:489",
+        "/techs/Wish/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:507",
+        "/techs/SunnyDay/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:526",
+        "/techs/RainDance/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:546",
+        "/techs/DarkVoid/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:573",
+        "/techs/HydroPump/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:604",
+        "/techs/PetalBlizzard/Skill",
+        "..()"
+      ],
+      [
+        "Attacks.dm:626",
+        "/techs/Surf/Skill",
+        "..()"
+      ],
+      [
+        "Dependencies.dm:292",
+        "/obj/Techs/BattleTerrain/New",
+        "..()"
+      ],
+      [
+        "Dependencies.dm:355",
+        "/obj/Techs/DarkVoid/New",
+        "..()"
+      ],
+      [
+        "Dependencies.dm:399",
+        "/obj/BattleEffects/New",
+        "..()"
+      ]
+    ],
+    "procedures": [
+      [
+        "Abilities.dm:4",
+        "/Abilities/Use",
+        "Activation=\"None\",Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:6",
+        "/Abilities/UseFromDamage",
+        "Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:8",
+        "/Abilities/UseBeforeAttack",
+        "Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:10",
+        "/Abilities/CanActivate",
+        "Activation=\"None\",Pokemon/P=null,Pokemon/M=null"
+      ],
+      [
+        "Abilities.dm:12",
+        "/Abilities/Reset",
+        "Pokemon/P=null,Pokemon/M=null"
+      ],
+      [
+        "Abilities.dm:18",
+        "/Abilities/Static/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:28",
+        "/Abilities/Drizzle/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:41",
+        "/Abilities/GrassySurge/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:60",
+        "/Abilities/LightningRod/UseBeforeAttack",
+        "Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:65",
+        "/Abilities/LightningRod/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:80",
+        "/Abilities/WaterVeil/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:85",
+        "/Abilities/WaterVeil/CanActivate",
+        "Activation=\"None\",Pokemon/P=null,Pokemon/M=null"
+      ],
+      [
+        "Abilities.dm:94",
+        "/Abilities/BadDreams/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:105",
+        "/Abilities/DrySkin/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:126",
+        "/Abilities/Truant/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Abilities.dm:136",
+        "/Abilities/Truant/Reset",
+        ""
+      ],
+      [
+        "Abilities.dm:143",
+        "/Abilities/Moxie/Use",
+        "Activation,Pokemon/P=null,Pokemon/M=null,techs/E=null"
+      ],
+      [
+        "Attacks.dm:35",
+        "/techs/Skill",
+        "Pokemon/U, Pokemon/T, turf/O"
+      ],
+      [
+        "Attacks.dm:38",
+        "/techs/AccuCheck",
+        "Pokemon/U, Pokemon/T"
+      ],
+      [
+        "Attacks.dm:50",
+        "/techs/BodySlam/Skill",
+        "Pokemon/U, Pokemon/T"
+      ],
+      [
+        "Attacks.dm:70",
+        "/techs/FireFang/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:90",
+        "/techs/SecretPower/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:161",
+        "/techs/DoubleEdge/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:179",
+        "/techs/FuryAttack/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:199",
+        "/techs/Absorb/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:215",
+        "/techs/HeatCrash/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:246",
+        "/techs/AerialAce/Skill",
+        "Pokemon/U,Pokemon/T,turf/O"
+      ],
+      [
+        "Attacks.dm:269",
+        "/techs/Fly/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:314",
+        "/techs/DrillPeck/Skill",
+        "Pokemon/U,Pokemon/K,turf/O"
+      ],
+      [
+        "Attacks.dm:336",
+        "/techs/Spikes/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:380",
+        "/techs/Toxic/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:398",
+        "/techs/Hypnosis/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:415",
+        "/techs/DragonDance/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:437",
+        "/techs/BellyDrum/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:466",
+        "/techs/Recover/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:488",
+        "/techs/Wish/Skill",
+        "Pokemon/U,Pokemon/T"
+      ],
+      [
+        "Attacks.dm:506",
+        "/techs/SunnyDay/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:525",
+        "/techs/RainDance/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:545",
+        "/techs/DarkVoid/Skill",
+        "Pokemon/U"
+      ],
+      [
+        "Attacks.dm:572",
+        "/techs/HydroPump/Skill",
+        "Pokemon/U,Pokemon/K,turf/O"
+      ],
+      [
+        "Attacks.dm:603",
+        "/techs/PetalBlizzard/Skill",
+        "Pokemon/U,Pokemon/T,turf/O"
+      ],
+      [
+        "Attacks.dm:625",
+        "/techs/Surf/Skill",
+        "Pokemon/U,Pokemon/T,turf/O"
+      ],
+      [
+        "Dependencies.dm:12",
+        "/Pools/Add",
+        "amount"
+      ],
+      [
+        "Dependencies.dm:16",
+        "/Pools/Sub",
+        "amount"
+      ],
+      [
+        "Dependencies.dm:63",
+        "/swapmap/AllTurfs",
+        "z"
+      ],
+      [
+        "Dependencies.dm:107",
+        "/Pokemon/Damage",
+        "Pokemon/M, power, techs/E, recoil=0"
+      ],
+      [
+        "Dependencies.dm:112",
+        "/Pokemon/PureDamage",
+        "Pokemon/M, power"
+      ],
+      [
+        "Dependencies.dm:117",
+        "/Pokemon/StatusEffect",
+        "Pokemon/M, Effect=\"None\", Percent=100, Timer=0"
+      ],
+      [
+        "Dependencies.dm:120",
+        "/Pokemon/SameTeam",
+        "Pokemon/M"
+      ],
+      [
+        "Dependencies.dm:123",
+        "/Pokemon/AbiCheck",
+        "FakeAbi"
+      ],
+      [
+        "Dependencies.dm:126",
+        "/Pokemon/AbiProbCheck",
+        "probnum=0, mob/M"
+      ],
+      [
+        "Dependencies.dm:129",
+        "/Pokemon/PushBack",
+        "mob/M, push=1"
+      ],
+      [
+        "Dependencies.dm:132",
+        "/Pokemon/BattleTP",
+        "mob/T, style=\"Behind\""
+      ],
+      [
+        "Dependencies.dm:135",
+        "/Pokemon/AOE",
+        "distance=0, middle=0"
+      ],
+      [
+        "Dependencies.dm:138",
+        "/Pokemon/Heal",
+        "amount"
+      ],
+      [
+        "Dependencies.dm:153",
+        "/MultiHit",
+        "Pokemon/U"
+      ],
+      [
+        "Dependencies.dm:156",
+        "/GetAOE",
+        "atom/A, distance=0, middle=0, Shape=\"Normal\", subtract=0, LoS=FALSE"
+      ],
+      [
+        "Dependencies.dm:159",
+        "/GetSecretPowerEffect",
+        "Pokemon/P"
+      ],
+      [
+        "Dependencies.dm:162",
+        "/GetMoveEnvironment",
+        "Pokemon/P"
+      ],
+      [
+        "Dependencies.dm:165",
+        "/Battlers",
+        "Pokemon/M"
+      ],
+      [
+        "Dependencies.dm:169",
+        "/reverseList",
+        "list/lister"
+      ],
+      [
+        "Dependencies.dm:175",
+        "/GetArea",
+        "atom/A,distance,middle=0,Shape=\"Normal\",subtract=0,LoS = FALSE,atom/Ref"
+      ],
+      [
+        "Dependencies.dm:291",
+        "/obj/Techs/BattleTerrain/New",
+        "turf/T, TerrainType"
+      ],
+      [
+        "Dependencies.dm:326",
+        "/obj/Techs/Surf/New",
+        "turf/T,mob/M,time=1"
+      ],
+      [
+        "Dependencies.dm:352",
+        "/obj/Techs/DarkVoid/New",
+        ""
+      ],
+      [
+        "Dependencies.dm:362",
+        "/obj/Techs/HydroPump/New",
+        "turf/T,mob/M,time=8"
+      ],
+      [
+        "Dependencies.dm:398",
+        "/obj/BattleEffects/New",
+        "OwnerQ=null, Pokemon/SourceQ=null, Timer=0"
+      ],
+      [
+        "Dependencies.dm:404",
+        "/obj/BattleEffects/Activate",
+        ""
+      ],
+      [
+        "Dependencies.dm:449",
+        "/obj/BattleEffects/Temp/Buff/OneAttack/Activate",
+        ""
+      ],
+      [
+        "Dependencies.dm:535",
+        "/obj/BattleObj/Traps/Spikes/switch",
+        "SpikesLevel"
+      ],
+      [
+        "Dependencies.dm:545",
+        "/HideIcon",
+        "atom/A"
+      ],
+      [
+        "Dependencies.dm:551",
+        "/mob/AddWeather",
+        "WeatherType, Duration=5"
+      ]
+    ],
+    "stubs": [
+      [
+        "Abilities.dm:5",
+        "/Abilities/Use",
+        "return 0"
+      ],
+      [
+        "Abilities.dm:7",
+        "/Abilities/UseFromDamage",
+        "return 0"
+      ],
+      [
+        "Abilities.dm:9",
+        "/Abilities/UseBeforeAttack",
+        "return 0"
+      ],
+      [
+        "Abilities.dm:11",
+        "/Abilities/CanActivate",
+        "return 1"
+      ],
+      [
+        "Abilities.dm:13",
+        "/Abilities/Reset",
+        "return 0"
+      ],
+      [
+        "Attacks.dm:36",
+        "/techs/Skill",
+        "return"
+      ],
+      [
+        "Attacks.dm:39",
+        "/techs/AccuCheck",
+        "return 1"
+      ],
+      [
+        "Dependencies.dm:64",
+        "/swapmap/AllTurfs",
+        "return list()"
+      ],
+      [
+        "Dependencies.dm:118",
+        "/Pokemon/StatusEffect",
+        "return"
+      ],
+      [
+        "Dependencies.dm:121",
+        "/Pokemon/SameTeam",
+        "return 0"
+      ],
+      [
+        "Dependencies.dm:124",
+        "/Pokemon/AbiCheck",
+        "return 0"
+      ],
+      [
+        "Dependencies.dm:130",
+        "/Pokemon/PushBack",
+        "return"
+      ],
+      [
+        "Dependencies.dm:133",
+        "/Pokemon/BattleTP",
+        "return"
+      ],
+      [
+        "Dependencies.dm:136",
+        "/Pokemon/AOE",
+        "return"
+      ],
+      [
+        "Dependencies.dm:157",
+        "/GetAOE",
+        "return list()"
+      ],
+      [
+        "Dependencies.dm:160",
+        "/GetSecretPowerEffect",
+        "return \"Sleep\""
+      ],
+      [
+        "Dependencies.dm:163",
+        "/GetMoveEnvironment",
+        "return list()"
+      ],
+      [
+        "Dependencies.dm:405",
+        "/obj/BattleEffects/Activate",
+        "return"
+      ]
+    ],
+    "target": [
+      [
+        "Abilities.dm:62",
+        "/Abilities/LightningRod/UseBeforeAttack",
+        "if(E.Type == \"Electric\" && !P.SameTeam(M))"
+      ],
+      [
+        "Abilities.dm:98",
+        "/Abilities/BadDreams/Use",
+        "if(P!=N && !P.SameTeam(N))"
+      ],
+      [
+        "Attacks.dm:52",
+        "/techs/BodySlam/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:53",
+        "/techs/BodySlam/Skill",
+        "if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:72",
+        "/techs/FireFang/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:73",
+        "/techs/FireFang/Skill",
+        "if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:94",
+        "/techs/SecretPower/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:95",
+        "/techs/SecretPower/Skill",
+        "if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:163",
+        "/techs/DoubleEdge/Skill",
+        "if(T)if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:181",
+        "/techs/FuryAttack/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:182",
+        "/techs/FuryAttack/Skill",
+        "if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:184",
+        "/techs/FuryAttack/Skill",
+        "if(T&&!T.isDead)"
+      ],
+      [
+        "Attacks.dm:201",
+        "/techs/Absorb/Skill",
+        "if(T)if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:217",
+        "/techs/HeatCrash/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:218",
+        "/techs/HeatCrash/Skill",
+        "if(src.AccuCheck(U, T))"
+      ],
+      [
+        "Attacks.dm:221",
+        "/techs/HeatCrash/Skill",
+        "if(T.Weight > 0)"
+      ],
+      [
+        "Attacks.dm:248",
+        "/techs/AerialAce/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:288",
+        "/techs/Fly/Skill",
+        "if(src.AccuCheck(U,M))"
+      ],
+      [
+        "Attacks.dm:317",
+        "/techs/DrillPeck/Skill",
+        "if(K)"
+      ],
+      [
+        "Attacks.dm:320",
+        "/techs/DrillPeck/Skill",
+        "if(T!=U.loc)"
+      ],
+      [
+        "Attacks.dm:322",
+        "/techs/DrillPeck/Skill",
+        "if(M!=U)"
+      ],
+      [
+        "Attacks.dm:323",
+        "/techs/DrillPeck/Skill",
+        "if(src.AccuCheck(U,M))"
+      ],
+      [
+        "Attacks.dm:384",
+        "/techs/Toxic/Skill",
+        "if(T)if(src.AccuCheck(U,T) || (U.Type1==\"Poison\" || U.Type2==\"Poison\"))"
+      ],
+      [
+        "Attacks.dm:402",
+        "/techs/Hypnosis/Skill",
+        "if(T)if(src.AccuCheck(U,T))"
+      ],
+      [
+        "Attacks.dm:468",
+        "/techs/Recover/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:490",
+        "/techs/Wish/Skill",
+        "if(T)"
+      ],
+      [
+        "Attacks.dm:555",
+        "/techs/DarkVoid/Skill",
+        "if(src.AccuCheck(U,M))"
+      ],
+      [
+        "Attacks.dm:576",
+        "/techs/HydroPump/Skill",
+        "if(K)"
+      ],
+      [
+        "Attacks.dm:583",
+        "/techs/HydroPump/Skill",
+        "if(T!=U.loc)"
+      ],
+      [
+        "Attacks.dm:585",
+        "/techs/HydroPump/Skill",
+        "if(M!=U && !attacked.Find(M))"
+      ],
+      [
+        "Attacks.dm:586",
+        "/techs/HydroPump/Skill",
+        "if(src.AccuCheck(U,M))"
+      ],
+      [
+        "Attacks.dm:611",
+        "/techs/PetalBlizzard/Skill",
+        "if(M&&M!=U)"
+      ],
+      [
+        "Attacks.dm:612",
+        "/techs/PetalBlizzard/Skill",
+        "if(src.AccuCheck(U,M))"
+      ],
+      [
+        "Attacks.dm:633",
+        "/techs/Surf/Skill",
+        "if(M)"
+      ],
+      [
+        "Attacks.dm:634",
+        "/techs/Surf/Skill",
+        "if(src.AccuCheck(U,M))"
+      ],
+      [
+        "Dependencies.dm:108",
+        "/Pokemon/Damage",
+        "if(M && M.HP)"
+      ],
+      [
+        "Dependencies.dm:113",
+        "/Pokemon/PureDamage",
+        "if(M && M.HP)"
+      ],
+      [
+        "Dependencies.dm:166",
+        "/Battlers",
+        "if(M && M.mahTurn)"
+      ],
+      [
+        "Dependencies.dm:187",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:191",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:256",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:258",
+        "/GetArea",
+        "if(T&&LoS==TRUE&&T.density)"
+      ],
+      [
+        "Dependencies.dm:262",
+        "/GetArea",
+        "if(M)"
+      ],
+      [
+        "Dependencies.dm:264",
+        "/GetArea",
+        "if(M:Owner!=A)"
+      ],
+      [
+        "Dependencies.dm:270",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:271",
+        "/GetArea",
+        "if(T && LoS==TRUE && remove)"
+      ],
+      [
+        "Dependencies.dm:273",
+        "/GetArea",
+        "if(T && LoS==TRUE && T.density)"
+      ],
+      [
+        "Dependencies.dm:327",
+        "/obj/Techs/Surf/New",
+        "if(T) src.loc = T"
+      ],
+      [
+        "Dependencies.dm:328",
+        "/obj/Techs/Surf/New",
+        "else  if(M)src.loc = M.loc"
+      ],
+      [
+        "Dependencies.dm:329",
+        "/obj/Techs/Surf/New",
+        "if(M)src.dir = M.dir"
+      ]
+    ],
+    "unsupported": [
+      [
+        "Attacks.dm:100",
+        "/techs/SecretPower/Skill",
+        "var/Effect = GetSecretPowerEffect(U)"
+      ],
+      [
+        "Attacks.dm:120",
+        "/techs/SecretPower/Skill",
+        "var/obj/BattleEffects/Temp/DeBuff/OneAccuracy/P = new(T,U,6)"
+      ],
+      [
+        "Attacks.dm:126",
+        "/techs/SecretPower/Skill",
+        "var/obj/BattleEffects/Temp/Buff/OneMP/P = new(U,,6)"
+      ],
+      [
+        "Attacks.dm:130",
+        "/techs/SecretPower/Skill",
+        "var/obj/BattleEffects/Temp/DeBuff/OneMP/P = new(T,U,6)"
+      ],
+      [
+        "Attacks.dm:135",
+        "/techs/SecretPower/Skill",
+        "var/obj/BattleEffects/Temp/DeBuff/TwoMP/P = new(T,U,6)"
+      ],
+      [
+        "Attacks.dm:139",
+        "/techs/SecretPower/Skill",
+        "var/obj/BattleEffects/Temp/Buff/OnePP/P = new(U,,6)"
+      ],
+      [
+        "Attacks.dm:143",
+        "/techs/SecretPower/Skill",
+        "var/obj/BattleEffects/Temp/Buff/OneSpAttack/P = new(U,,6)"
+      ],
+      [
+        "Attacks.dm:220",
+        "/techs/HeatCrash/Skill",
+        "var/FalsePower = 120"
+      ],
+      [
+        "Attacks.dm:222",
+        "/techs/HeatCrash/Skill",
+        "var/Percentage = (T.Weight / U.Weight) * 100"
+      ],
+      [
+        "Attacks.dm:224",
+        "/techs/HeatCrash/Skill",
+        "FalsePower = 40"
+      ],
+      [
+        "Attacks.dm:226",
+        "/techs/HeatCrash/Skill",
+        "FalsePower = 60"
+      ],
+      [
+        "Attacks.dm:228",
+        "/techs/HeatCrash/Skill",
+        "FalsePower = 80"
+      ],
+      [
+        "Attacks.dm:230",
+        "/techs/HeatCrash/Skill",
+        "FalsePower = 100"
+      ],
+      [
+        "Attacks.dm:276",
+        "/techs/Fly/Skill",
+        "var/obj/BattleEffects/Temp/Buff/A = locate(/obj/BattleEffects/Temp/Buff/TwoMP) in U.contents"
+      ],
+      [
+        "Attacks.dm:280",
+        "/techs/Fly/Skill",
+        "var/obj/Forced = locate(/obj/BattleEffects/Temp/Forcers/Fly/) in U.contents"
+      ],
+      [
+        "Attacks.dm:293",
+        "/techs/Fly/Skill",
+        "var/obj/BattleEffects/Temp/Forcers/Fly/P = new(U,,2)"
+      ],
+      [
+        "Attacks.dm:294",
+        "/techs/Fly/Skill",
+        "var/obj/BattleEffects/Temp/Buff/TwoMP/Q = new(U,,3)"
+      ],
+      [
+        "Attacks.dm:318",
+        "/techs/DrillPeck/Skill",
+        "O = K.loc"
+      ],
+      [
+        "Attacks.dm:342",
+        "/techs/Spikes/Skill",
+        "var/turf/T = pick(U.attackarea)"
+      ],
+      [
+        "Attacks.dm:345",
+        "/techs/Spikes/Skill",
+        "T = pick(U.attackarea)"
+      ],
+      [
+        "Attacks.dm:347",
+        "/techs/Spikes/Skill",
+        "var/obj/BattleObj/Traps/Spikes/TS = locate(/obj/BattleObj/Traps/Spikes/) in T.contents"
+      ],
+      [
+        "Attacks.dm:349",
+        "/techs/Spikes/Skill",
+        "var/obj/BattleObj/Traps/Spikes/X = new(rand(4,6))"
+      ],
+      [
+        "Attacks.dm:420",
+        "/techs/DragonDance/Skill",
+        "var/obj/BattleEffects/Temp/Buff/OneAttack/P = new(U,,6)"
+      ],
+      [
+        "Attacks.dm:421",
+        "/techs/DragonDance/Skill",
+        "var/obj/BattleEffects/Temp/Buff/OneMP/Y = new(U,,4)"
+      ],
+      [
+        "Attacks.dm:439",
+        "/techs/BellyDrum/Skill",
+        "var/LifeDrain = round(U.HP.max/2)"
+      ],
+      [
+        "Attacks.dm:446",
+        "/techs/BellyDrum/Skill",
+        "var/obj/BattleEffects/Temp/Buff/MaxAttack/P = new(U,U,6)"
+      ],
+      [
+        "Attacks.dm:449",
+        "/techs/BellyDrum/Skill",
+        "var/obj/BattleEffects/Temp/Buff/OnePP/S = new(U,,6)"
+      ],
+      [
+        "Attacks.dm:472",
+        "/techs/Recover/Skill",
+        "var/heal = round(T.HP.max*0.45)"
+      ],
+      [
+        "Attacks.dm:493",
+        "/techs/Wish/Skill",
+        "var/obj/BattleEffects/Temp/EndRound/Wish/P = new(U,T,2)"
+      ],
+      [
+        "Attacks.dm:577",
+        "/techs/HydroPump/Skill",
+        "O = K.loc"
+      ],
+      [
+        "Attacks.dm:578",
+        "/techs/HydroPump/Skill",
+        "var/list/blockT = block(locate(U.x,U.y,U.z),locate(O.x,O.y,O.z))"
+      ],
+      [
+        "Attacks.dm:579",
+        "/techs/HydroPump/Skill",
+        "if(U.dir==NORTH||U.dir==EAST)\tblockT = reverseList(blockT)"
+      ],
+      [
+        "Attacks.dm:581",
+        "/techs/HydroPump/Skill",
+        "var/tmp/list/attacked = list()"
+      ],
+      [
+        "Attacks.dm:610",
+        "/techs/PetalBlizzard/Skill",
+        "var/Pokemon/M = locate(/mob) in Tu.contents"
+      ],
+      [
+        "Attacks.dm:632",
+        "/techs/Surf/Skill",
+        "var/Pokemon/M = locate(/mob) in Tu.contents"
+      ]
+    ],
+    "wall": [
+      [
+        "Abilities.dm:54",
+        "/Abilities/GrassySurge/Use",
+        "if(!istype(T,/turf/Void))"
+      ],
+      [
+        "Attacks.dm:344",
+        "/techs/Spikes/Skill",
+        "if(istype(T,/turf/Void/))"
+      ],
+      [
+        "Attacks.dm:346",
+        "/techs/Spikes/Skill",
+        "if(!istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:187",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:191",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:199",
+        "/GetArea",
+        "if(!istype(t,/turf/Void))"
+      ],
+      [
+        "Dependencies.dm:207",
+        "/GetArea",
+        "if(t1!=A.loc && !istype(t1,/turf/Void/))L += t1"
+      ],
+      [
+        "Dependencies.dm:212",
+        "/GetArea",
+        "if(tx1)\t\tif(tx1!=A.loc && !istype(tx1,/turf/Void/))L += tx1"
+      ],
+      [
+        "Dependencies.dm:217",
+        "/GetArea",
+        "if(tx2)\t\tif(tx2!=A.loc && !istype(tx2,/turf/Void/))L += tx2"
+      ],
+      [
+        "Dependencies.dm:220",
+        "/GetArea",
+        "if(t1&&iy!=Y) if(t1!=A.loc && !istype(t1,/turf/Void/))L += t1"
+      ],
+      [
+        "Dependencies.dm:242",
+        "/GetArea",
+        "if((abs(T.x - A.x) + abs(T.y - A.y)) <= distance && !istype(T,/turf/Void/)) L += T"
+      ],
+      [
+        "Dependencies.dm:246",
+        "/GetArea",
+        "if((abs(T.x - A.x) + abs(T.y - A.y)) <= subtract && !istype(T,/turf/Void/)) L -= T"
+      ],
+      [
+        "Dependencies.dm:249",
+        "/GetArea",
+        "if((abs(T.x - A.x) + abs(T.y - A.y)) <= distance && !istype(T,/turf/Void/)) L += T"
+      ],
+      [
+        "Dependencies.dm:252",
+        "/GetArea",
+        "if((abs(T.x - A.x) + abs(T.y - A.y)) <= subtract && !istype(T,/turf/Void/)) L -= T"
+      ],
+      [
+        "Dependencies.dm:256",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:258",
+        "/GetArea",
+        "if(T&&LoS==TRUE&&T.density)"
+      ],
+      [
+        "Dependencies.dm:270",
+        "/GetArea",
+        "if(T && !istype(T,/turf/Void/))"
+      ],
+      [
+        "Dependencies.dm:271",
+        "/GetArea",
+        "if(T && LoS==TRUE && remove)"
+      ],
+      [
+        "Dependencies.dm:273",
+        "/GetArea",
+        "if(T && LoS==TRUE && T.density)"
+      ]
+    ]
+  },
+  "exact_alias_conflicts": {},
+  "field_coverage": {
+    "accuracy": {
+      "catalog": 612,
+      "corroborated": 16,
+      "disputed": 1,
+      "hint": 12,
+      "inherited": 11,
+      "mechanics": 1
+    },
+    "areaOfAttack": {
+      "declared": 3,
+      "inherited": 20
+    },
+    "areaSub": {
+      "inherited": 23
+    },
+    "category": {
+      "catalog": 879,
+      "corroborated": 16,
+      "inherited": 7
+    },
+    "center": {
+      "declared": 10,
+      "inherited": 13
+    },
+    "certain": {
+      "catalog": 902
+    },
+    "charge": {
+      "declared": 1,
+      "inherited": 22,
+      "unknown": 881
+    },
+    "clock": {
+      "unknown": 904
+    },
+    "cooldown": {
+      "catalog": 79,
+      "conditional": 4,
+      "corroborated": 10,
+      "disputed": 1,
+      "inherited": 8,
+      "unknown": 802
+    },
+    "friendlyFire": {
+      "declared": 1,
+      "inherited": 22
+    },
+    "healing_priority": {
+      "mechanics": 2
+    },
+    "hidden": {
+      "inherited": 23
+    },
+    "implemented": {
+      "catalog": 902
+    },
+    "intent": {
+      "mechanics": 51
+    },
+    "leech": {
+      "corroborated": 1,
+      "inherited": 22
+    },
+    "lineOfSight": {
+      "catalog": 222,
+      "corroborated": 1,
+      "declared": 2,
+      "inherited": 20,
+      "unknown": 659
+    },
+    "makesContact": {
+      "declared": 8,
+      "inherited": 15
+    },
+    "mp": {
+      "inherited": 23
+    },
+    "power": {
+      "catalog": 791,
+      "corroborated": 23,
+      "hint": 1,
+      "inherited": 10,
+      "mechanics": 1
+    },
+    "pp": {
+      "catalog": 217,
+      "conditional": 1,
+      "corroborated": 25,
+      "disputed": 1,
+      "mechanics": 5,
+      "unknown": 655
+    },
+    "projectile": {
+      "inherited": 23
+    },
+    "range": {
+      "catalog": 218,
+      "corroborated": 18,
+      "disputed": 3,
+      "inherited": 3,
+      "unknown": 662
+    },
+    "shape": {
+      "catalog": 229,
+      "corroborated": 3,
+      "declared": 2,
+      "disputed": 7,
+      "inherited": 12,
+      "mechanics": 1,
+      "unknown": 650
+    },
+    "solo_probe": {
+      "mechanics": 3
+    },
+    "squareSize": {
+      "declared": 2,
+      "inherited": 21
+    },
+    "subType": {
+      "inherited": 23
+    },
+    "targetPolicy": {
+      "unknown": 904
+    },
+    "turnUsable": {
+      "corroborated": 8,
+      "inherited": 15
+    },
+    "type": {
+      "catalog": 866,
+      "corroborated": 31,
+      "disputed": 1,
+      "inherited": 4,
+      "mechanics": 1
+    },
+    "typeOfDamage": {
+      "inherited": 23
+    },
+    "variablePower": {
+      "catalog": 83
+    }
+  },
+  "field_disputes": {
+    "bellydrum.range": [
+      {
+        "condition": "",
+        "expression": "0",
+        "proc": "",
+        "source": "Attacks.dm:10",
+        "state": "inherited",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-mechanics.json#bellydrum.range",
+        "state": "mechanics",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#bellydrum.range",
+        "state": "catalog",
+        "value": 1
+      }
+    ],
+    "bellydrum.shape": [
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "inherited",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#bellydrum.shape",
+        "state": "catalog",
+        "value": "Self"
+      }
+    ],
+    "bodyslam.shape": [
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "inherited",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#bodyslam.shape",
+        "state": "catalog",
+        "value": "Line"
+      }
+    ],
+    "doubleedge.shape": [
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "inherited",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#doubleedge.shape",
+        "state": "catalog",
+        "value": "Line"
+      }
+    ],
+    "firefang.shape": [
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "inherited",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#firefang.shape",
+        "state": "catalog",
+        "value": "Line"
+      }
+    ],
+    "furyattack.shape": [
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "inherited",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#furyattack.shape",
+        "state": "catalog",
+        "value": "Line"
+      }
+    ],
+    "heatcrash.cooldown": [
+      {
+        "condition": "",
+        "expression": "0",
+        "proc": "",
+        "source": "Attacks.dm:23",
+        "state": "inherited",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#heatcrash.cooldown",
+        "state": "catalog",
+        "value": 1
+      }
+    ],
+    "heatcrash.pp": [
+      {
+        "condition": "",
+        "expression": "4",
+        "proc": "",
+        "source": "Attacks.dm:209",
+        "state": "declared",
+        "value": 4
+      },
+      {
+        "condition": "",
+        "expression": "0",
+        "proc": "",
+        "source": "Attacks.dm:13",
+        "state": "shadowed",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-mechanics.json#heatcrash.source_pp",
+        "state": "mechanics",
+        "value": 4
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#heatcrash.pp",
+        "state": "catalog",
+        "value": 5
+      }
+    ],
+    "heatcrash.range": [
+      {
+        "condition": "",
+        "expression": "1",
+        "proc": "",
+        "source": "Attacks.dm:210",
+        "state": "declared",
+        "value": 1
+      },
+      {
+        "condition": "",
+        "expression": "0",
+        "proc": "",
+        "source": "Attacks.dm:10",
+        "state": "shadowed",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-mechanics.json#heatcrash.range",
+        "state": "mechanics",
+        "value": 1
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#heatcrash.range",
+        "state": "catalog",
+        "value": 3
+      }
+    ],
+    "heatcrash.shape": [
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "inherited",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#heatcrash.shape",
+        "state": "catalog",
+        "value": "Line"
+      }
+    ],
+    "hypnosis.accuracy": [
+      {
+        "condition": "",
+        "expression": "55",
+        "proc": "",
+        "source": "Attacks.dm:393",
+        "state": "declared",
+        "value": 55
+      },
+      {
+        "condition": "",
+        "expression": "100",
+        "proc": "",
+        "source": "Attacks.dm:19",
+        "state": "shadowed",
+        "value": 100
+      },
+      {
+        "condition": "",
+        "source": "pz-move-mechanics.json#hypnosis.accuracy",
+        "state": "mechanics",
+        "value": 55
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#hypnosis.accuracy",
+        "state": "catalog",
+        "value": 60
+      }
+    ],
+    "petalblizzard.range": [
+      {
+        "condition": "",
+        "expression": "0",
+        "proc": "",
+        "source": "Attacks.dm:595",
+        "state": "declared",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "expression": "0",
+        "proc": "",
+        "source": "Attacks.dm:10",
+        "state": "shadowed",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-mechanics.json#petalblizzard.range",
+        "state": "mechanics",
+        "value": 0
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#petalblizzard.range",
+        "state": "catalog",
+        "value": 3
+      }
+    ],
+    "petalblizzard.shape": [
+      {
+        "condition": "",
+        "expression": "\"Self Square\"",
+        "proc": "",
+        "source": "Attacks.dm:598",
+        "state": "declared",
+        "value": "Self Square"
+      },
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:20",
+        "state": "shadowed",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#petalblizzard.shape",
+        "state": "catalog",
+        "value": "Self"
+      }
+    ],
+    "recover.type": [
+      {
+        "condition": "",
+        "expression": "\"Psychic\"",
+        "proc": "",
+        "source": "Attacks.dm:463",
+        "state": "declared",
+        "value": "Psychic"
+      },
+      {
+        "condition": "",
+        "expression": "\"Normal\"",
+        "proc": "",
+        "source": "Attacks.dm:18",
+        "state": "shadowed",
+        "value": "Normal"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-mechanics.json#recover.type",
+        "state": "mechanics",
+        "value": "Psychic"
+      },
+      {
+        "condition": "",
+        "source": "pz-move-catalog.json#recover.type",
+        "state": "catalog",
+        "value": "Normal"
+      }
+    ]
+  },
+  "input_counts": {
+    "pz-move-catalog.json": {
+      "cooldown": 81,
+      "lineOfSight": 231,
+      "range": 228,
+      "rows": 902,
+      "shape": 239
+    },
+    "pz-move-mechanics.json": {
+      "cooldown": 14,
+      "lineOfSight": 0,
+      "range": 24,
+      "rows": 51,
+      "shape": 2
+    },
+    "targeted-move-hints.json": {
+      "cooldown": 0,
+      "lineOfSight": 0,
+      "range": 0,
+      "rows": 330,
+      "shape": 0
+    }
+  },
+  "input_hashes": {
+    "Abilities.dm": {
+      "path": "review/Attacks/Abilities.dm",
+      "sha256": "91ea49c40767aa199ef95c2cf4ca77aea1fead6c3d8b22971d3afe516a715f58"
+    },
+    "Attacks.dm": {
+      "path": "review/Attacks/Attacks.dm",
+      "sha256": "6bc9f0c00952e210d2654f5e8f6724c036a72fe7acb64d7fc736400e934273b4"
+    },
+    "Attacks.dme": {
+      "path": "review/Attacks/Attacks.dme",
+      "sha256": "c6a75aa9e30e4a0bbce470b658c8d80803aeea159a4a8b65185af2d6a3342bd8"
+    },
+    "Dependencies.dm": {
+      "path": "review/Attacks/Dependencies.dm",
+      "sha256": "dc1347f2073a62d41e19876e377d2f3e31d8dba96dc026a0bd01be668bcd1672"
+    },
+    "Main.dm": {
+      "path": "review/Attacks/Main.dm",
+      "sha256": "6a7793295ee2951ef6d6ad870f3f9239b420d8252b9aa1aee6d34e275858ea08"
+    },
+    "Master_Moves_Priority.xlsx": {
+      "path": "review/Master_Moves_Priority.xlsx",
+      "sha256": "e779d1d02d0c36e7ea47cb9cb82426bc8f3384f7958fa1e43bc18a61aa1fa6a1"
+    },
+    "pz-move-catalog.json": {
+      "path": "review/PokemonZ-Tabs-2.6.1/PokemonZ-Tabs-2.6.1/bot/levels/pz-move-catalog.json",
+      "sha256": "456df0399b65d30ceb0d0c2cac33b10fc4c5fa33aa4f303a19fd58a06dd61a3f"
+    },
+    "pz-move-mechanics.json": {
+      "path": "review/PokemonZ-Tabs-2.6.1/PokemonZ-Tabs-2.6.1/bot/levels/pz-move-mechanics.json",
+      "sha256": "3a4644150998cda643811d27ca5d7c2cc29b032684877877efab111b3f18c15b"
+    },
+    "targeted-move-hints.json": {
+      "path": "review/PokemonZ-Tabs-2.6.1/PokemonZ-Tabs-2.6.1/bot/levels/targeted-move-hints.json",
+      "sha256": "cefd29df6ab9f240a6723b86982439e765eb6ea56be51a36c6b0b5f25406dd3b"
+    }
+  },
+  "missing_catalog_implementation": [
+    "10000000voltthunderbolt",
+    "accelerock",
+    "acid",
+    "acidarmor",
+    "aciddownpour",
+    "acidspray",
+    "acrobatics",
+    "acupressure",
+    "aeroblast",
+    "aircutter",
+    "alloutpummeling",
+    "alluringvoice",
+    "allyswitch",
+    "anchorshot",
+    "appleacid",
+    "aquacutter",
+    "aquastep",
+    "armorcannon",
+    "armthrust",
+    "aromaticmist",
+    "assist",
+    "assurance",
+    "astralbarrage",
+    "attackorder",
+    "attract",
+    "aurawheel",
+    "auroraveil",
+    "autotomize",
+    "avalanche",
+    "axekick",
+    "babydolleyes",
+    "baddybad",
+    "banefulbunker",
+    "barbbarrage",
+    "barrage",
+    "beakblast",
+    "beatup",
+    "behemothbash",
+    "behemothblade",
+    "belch",
+    "bide",
+    "bind",
+    "bitterblade",
+    "bittermalice",
+    "blackholeeclipse",
+    "blastburn",
+    "blazingtorque",
+    "bleakwindstorm",
+    "block",
+    "bloodmoon",
+    "bloomdoom",
+    "blueflare",
+    "bodypress",
+    "boltbeak",
+    "boltstrike",
+    "boneclub",
+    "bonemerang",
+    "boomburst",
+    "bounce",
+    "bouncybubble",
+    "branchpoke",
+    "breakingswipe",
+    "breakneckblitz",
+    "brine",
+    "brutalswing",
+    "bulkup",
+    "burningbulwark",
+    "burningjealousy",
+    "burnup",
+    "buzzybuzz",
+    "calmmind",
+    "camouflage",
+    "captivate",
+    "catastropika",
+    "ceaselessedge",
+    "celebrate",
+    "charge",
+    "chargebeam",
+    "chatter",
+    "chillingwater",
+    "chillyreception",
+    "chipaway",
+    "chloroblast",
+    "circlethrow",
+    "clamp",
+    "clangingscales",
+    "clangoroussoul",
+    "clangoroussoulblaze",
+    "clearsmog",
+    "coaching",
+    "coil",
+    "collisioncourse",
+    "combattorque",
+    "cometpunch",
+    "comeuppance",
+    "confide",
+    "continentalcrush",
+    "conversion",
+    "conversion2",
+    "coreenforcer",
+    "corkscrewcrash",
+    "corrosivegas",
+    "cottonguard",
+    "cottonspore",
+    "courtchange",
+    "covet",
+    "crabhammer",
+    "craftyshield",
+    "crosschop",
+    "crushclaw",
+    "crushgrip",
+    "curse",
+    "cut",
+    "darkestlariat",
+    "decorate",
+    "defendorder",
+    "defog",
+    "detect",
+    "devastatingdrake",
+    "diamondstorm",
+    "direclaw",
+    "disable",
+    "dizzypunch",
+    "doodle",
+    "doomdesire",
+    "doublehit",
+    "doubleironbash",
+    "doubleshock",
+    "dragonascent",
+    "dragoncheer",
+    "dragondarts",
+    "dragonenergy",
+    "dragonhammer",
+    "drainpunch",
+    "drumbeating",
+    "dualchop",
+    "dualwingbeat",
+    "dynamaxcannon",
+    "dynamicpunch",
+    "echoedvoice",
+    "eerieimpulse",
+    "eeriespell",
+    "electrify",
+    "electrodrift",
+    "electroshot",
+    "electroweb",
+    "embargo",
+    "endeavor",
+    "entrainment",
+    "eruption",
+    "esperwing",
+    "eternabeam",
+    "expandingforce",
+    "explosion",
+    "extrasensory",
+    "extremeevoboost",
+    "fairylock",
+    "falsesurrender",
+    "falseswipe",
+    "featherdance",
+    "fellstinger",
+    "ficklebeam",
+    "fierydance",
+    "fierywrath",
+    "filletaway",
+    "finalgambit",
+    "firelash",
+    "firepledge",
+    "firstimpression",
+    "fishiousrend",
+    "fissure",
+    "flamecharge",
+    "flash",
+    "flatter",
+    "fleurcannon",
+    "fling",
+    "flipturn",
+    "floatyfall",
+    "flowershield",
+    "flowertrick",
+    "flyingpress",
+    "followme",
+    "forestscurse",
+    "foulplay",
+    "freezedry",
+    "freezeshock",
+    "freezingglare",
+    "freezyfrost",
+    "frenzyplant",
+    "frustration",
+    "furycutter",
+    "fusionbolt",
+    "fusionflare",
+    "futuresight",
+    "gastroacid",
+    "geargrind",
+    "gearup",
+    "genesissupernova",
+    "geomancy",
+    "gigatonhammer",
+    "gigavolthavoc",
+    "glaciallance",
+    "glaciate",
+    "glaiverush",
+    "glare",
+    "glitzyglow",
+    "grasspledge",
+    "grasswhistle",
+    "grassyglide",
+    "gravapple",
+    "gravity",
+    "grudge",
+    "guardianofalola",
+    "guardsplit",
+    "guardswap",
+    "guillotine",
+    "happyhour",
+    "harden",
+    "hardpress",
+    "haze",
+    "headcharge",
+    "headlongrush",
+    "healblock",
+    "healingwish",
+    "healorder",
+    "heartstamp",
+    "heartswap",
+    "highhorsepower",
+    "holdback",
+    "holdhands",
+    "honeclaws",
+    "hornattack",
+    "horndrill",
+    "hornleech",
+    "howl",
+    "hurricane",
+    "hydrocannon",
+    "hydrosteam",
+    "hydrovortex",
+    "hyperdrill",
+    "hyperfang",
+    "hyperspacefury",
+    "hyperspacehole",
+    "hypervoice",
+    "iceball",
+    "iceburn",
+    "icehammer",
+    "icespinner",
+    "imprison",
+    "incinerate",
+    "infernalparade",
+    "infernooverdrive",
+    "infestation",
+    "ingrain",
+    "instruct",
+    "iondeluge",
+    "ivycudgel",
+    "jawlock",
+    "jetpunch",
+    "judgment",
+    "junglehealing",
+    "karatechop",
+    "kinesis",
+    "kingsshield",
+    "knockoff",
+    "kowtowcleave",
+    "landswrath",
+    "laserfocus",
+    "lashout",
+    "lastresort",
+    "lastrespects",
+    "leafage",
+    "leafblade",
+    "leaftornado",
+    "letssnuggleforever",
+    "lifedew",
+    "lightofruin",
+    "lightthatburnsthesky",
+    "liquidation",
+    "lockon",
+    "lovelykiss",
+    "lowsweep",
+    "luckychant",
+    "luminacrash",
+    "lunarblessing",
+    "lunardance",
+    "lunge",
+    "lusterpurge",
+    "magicaltorque",
+    "magiccoat",
+    "magicpowder",
+    "magicroom",
+    "magmastorm",
+    "magnetbomb",
+    "magneticflux",
+    "magnetrise",
+    "magnitude",
+    "makeitrain",
+    "maliciousmoonsault",
+    "malignantchain",
+    "matblock",
+    "matchagotcha",
+    "maxairstream",
+    "maxdarkness",
+    "maxflare",
+    "maxflutterby",
+    "maxgeyser",
+    "maxguard",
+    "maxhailstorm",
+    "maxknuckle",
+    "maxlightning",
+    "maxmindstorm",
+    "maxooze",
+    "maxovergrowth",
+    "maxphantasm",
+    "maxquake",
+    "maxrockfall",
+    "maxstarfall",
+    "maxsteelspike",
+    "maxstrike",
+    "maxwyrmwind",
+    "meanlook",
+    "mefirst",
+    "memento",
+    "menacingmoonrazemaelstrom",
+    "metalsound",
+    "meteorassault",
+    "meteorbeam",
+    "mightycleave",
+    "mindblown",
+    "mindreader",
+    "miracleeye",
+    "mirrormove",
+    "mirrorshot",
+    "mist",
+    "mistball",
+    "mistyexplosion",
+    "moongeistbeam",
+    "mortalspin",
+    "mountaingale",
+    "mudbomb",
+    "mudshot",
+    "mudsport",
+    "multiattack",
+    "mysticalfire",
+    "mysticalpower",
+    "naturalgift",
+    "naturesmadness",
+    "needlearm",
+    "neverendingnightmare",
+    "nightdaze",
+    "nightmare",
+    "nihillight",
+    "nobleroar",
+    "noretreat",
+    "noxioustorque",
+    "oblivionwing",
+    "obstruct",
+    "oceanicoperetta",
+    "octazooka",
+    "octolock",
+    "ominouswind",
+    "orderup",
+    "originpulse",
+    "outrage",
+    "overdrive",
+    "overheat",
+    "painsplit",
+    "paraboliccharge",
+    "partingshot",
+    "payback",
+    "payday",
+    "perishsong",
+    "phantomforce",
+    "photongeyser",
+    "pikapapow",
+    "plasmafists",
+    "pluck",
+    "poisongas",
+    "pollenpuff",
+    "poltergeist",
+    "populationbomb",
+    "pounce",
+    "powder",
+    "powergem",
+    "powershift",
+    "powersplit",
+    "powerswap",
+    "powertrick",
+    "powertrip",
+    "powerwhip",
+    "precipiceblades",
+    "present",
+    "prismaticlaser",
+    "protect",
+    "psyblade",
+    "psychicfangs",
+    "psychicnoise",
+    "psychoboost",
+    "psychoshift",
+    "psychup",
+    "psyshieldbash",
+    "psystrike",
+    "pulverizingpancake",
+    "punishment",
+    "purify",
+    "pursuit",
+    "pyroball",
+    "quickguard",
+    "rage",
+    "ragefist",
+    "ragepowder",
+    "ragingbull",
+    "ragingfury",
+    "rapidspin",
+    "razorshell",
+    "razorwind",
+    "recycle",
+    "reflecttype",
+    "relicsong",
+    "retaliate",
+    "return",
+    "revelationdance",
+    "revenge",
+    "reversal",
+    "revivalblessing",
+    "risingvoltage",
+    "roaroftime",
+    "rockblast",
+    "rockclimb",
+    "rocksmash",
+    "rocktomb",
+    "rockwrecker",
+    "roleplay",
+    "rototiller",
+    "round",
+    "ruination",
+    "sacredfire",
+    "sacredsword",
+    "saltcure",
+    "sandsearstorm",
+    "sandtomb",
+    "sappyseed",
+    "savagespinout",
+    "scald",
+    "scaleshot",
+    "scorchingsands",
+    "searingshot",
+    "searingsunrazesmash",
+    "secretsword",
+    "seedbomb",
+    "seedflare",
+    "seismictoss",
+    "selfdestruct",
+    "shadowbone",
+    "shadowforce",
+    "sharpen",
+    "shatteredpsyche",
+    "shedtail",
+    "sheercold",
+    "shellsidearm",
+    "shellsmash",
+    "shelltrap",
+    "shelter",
+    "shiftgear",
+    "shoreup",
+    "silktrap",
+    "simplebeam",
+    "sinisterarrowraid",
+    "sizzlyslide",
+    "skillswap",
+    "skittersmack",
+    "skullbash",
+    "skyattack",
+    "skydrop",
+    "sludge",
+    "sludgewave",
+    "smartstrike",
+    "smellingsalts",
+    "snaptrap",
+    "snarl",
+    "snatch",
+    "snipeshot",
+    "soak",
+    "solarblade",
+    "sonicboom",
+    "soulstealing7starstrike",
+    "spacialrend",
+    "spark",
+    "sparklingaria",
+    "sparklyswirl",
+    "spectralthief",
+    "speedswap",
+    "spicyextract",
+    "spiderweb",
+    "spikecannon",
+    "spikyshield",
+    "spinout",
+    "spiritbreak",
+    "spiritshackle",
+    "spite",
+    "spitup",
+    "splinteredstormshards",
+    "splishysplash",
+    "spotlight",
+    "springtidestorm",
+    "steameruption",
+    "steamroller",
+    "steelbeam",
+    "steelroller",
+    "stickyweb",
+    "stockpile",
+    "stokedsparksurfer",
+    "stompingtantrum",
+    "stoneaxe",
+    "storedpower",
+    "stormthrow",
+    "strangesteam",
+    "strength",
+    "strengthsap",
+    "stringshot",
+    "struggle",
+    "stuffcheeks",
+    "submission",
+    "subzeroslammer",
+    "sunsteelstrike",
+    "supercellslam",
+    "superfang",
+    "supersonicskystrike",
+    "surgingstrikes",
+    "swagger",
+    "swallow",
+    "sweetscent",
+    "switcheroo",
+    "synchronoise",
+    "syrupbomb",
+    "tachyoncutter",
+    "tailglow",
+    "tailslap",
+    "tailwind",
+    "takeheart",
+    "tarshot",
+    "tearfullook",
+    "teatime",
+    "technoblast",
+    "tectonicrage",
+    "teeterdance",
+    "telekinesis",
+    "temperflare",
+    "terablast",
+    "terastarstorm",
+    "terrainpulse",
+    "thief",
+    "thousandarrows",
+    "thousandwaves",
+    "thrash",
+    "throatchop",
+    "thundercage",
+    "thunderclap",
+    "thunderouskick",
+    "tidyup",
+    "topsyturvy",
+    "torchsong",
+    "torment",
+    "toxicthread",
+    "trailblaze",
+    "trick",
+    "trickortreat",
+    "triplearrows",
+    "tripleaxel",
+    "tripledive",
+    "tropkick",
+    "trumpcard",
+    "twinbeam",
+    "twinkletackle",
+    "twister",
+    "upperhand",
+    "uproar",
+    "uturn",
+    "vacuumwave",
+    "vcreate",
+    "veeveevolley",
+    "venomdrench",
+    "victorydance",
+    "visegrip",
+    "vitalthrow",
+    "voltswitch",
+    "volttackle",
+    "waterpledge",
+    "waterspout",
+    "wavecrash",
+    "weatherball",
+    "whirlwind",
+    "wickedblow",
+    "wickedtorque",
+    "wideguard",
+    "wildboltstorm",
+    "withdraw",
+    "wonderroom",
+    "workup",
+    "worryseed",
+    "wringout",
+    "zapcannon",
+    "zingzap",
+    "zippyzap"
+  ],
+  "no_dm_skill": [
+    "10000000voltthunderbolt",
+    "accelerock",
+    "acid",
+    "acidarmor",
+    "aciddownpour",
+    "acidspray",
+    "acrobatics",
+    "acupressure",
+    "aeroblast",
+    "afteryou",
+    "agility",
+    "aircutter",
+    "airslash",
+    "alloutpummeling",
+    "alluringvoice",
+    "allyswitch",
+    "amnesia",
+    "anchorshot",
+    "ancientpower",
+    "appleacid",
+    "aquacutter",
+    "aquajet",
+    "aquaring",
+    "aquastep",
+    "aquatail",
+    "armorcannon",
+    "armthrust",
+    "aromatherapy",
+    "aromaticmist",
+    "assist",
+    "assurance",
+    "astonish",
+    "astralbarrage",
+    "attack",
+    "attackorder",
+    "attract",
+    "aurasphere",
+    "aurawheel",
+    "aurorabeam",
+    "auroraveil",
+    "autotomize",
+    "avalanche",
+    "axekick",
+    "babydolleyes",
+    "baddybad",
+    "banefulbunker",
+    "barbbarrage",
+    "barrage",
+    "barrier",
+    "batonpass",
+    "beakblast",
+    "beatup",
+    "behemothbash",
+    "behemothblade",
+    "belch",
+    "bestow",
+    "bide",
+    "bind",
+    "bite",
+    "bitterblade",
+    "bittermalice",
+    "blackholeeclipse",
+    "blastburn",
+    "blazekick",
+    "blazingtorque",
+    "bleakwindstorm",
+    "blizzard",
+    "block",
+    "bloodmoon",
+    "bloomdoom",
+    "blueflare",
+    "bodypress",
+    "boltbeak",
+    "boltstrike",
+    "boneclub",
+    "bonemerang",
+    "bonerush",
+    "boomburst",
+    "bounce",
+    "bouncybubble",
+    "branchpoke",
+    "bravebird",
+    "breakingswipe",
+    "breakneckblitz",
+    "brickbreak",
+    "brine",
+    "brutalswing",
+    "bubble",
+    "bubblebeam",
+    "bugbite",
+    "bugbuzz",
+    "bulkup",
+    "bulldoze",
+    "bulletpunch",
+    "bulletseed",
+    "burningbulwark",
+    "burningjealousy",
+    "burnup",
+    "buzzybuzz",
+    "calmmind",
+    "camouflage",
+    "captivate",
+    "catastropika",
+    "ceaselessedge",
+    "celebrate",
+    "charge",
+    "chargebeam",
+    "charm",
+    "chatter",
+    "chillingwater",
+    "chillyreception",
+    "chipaway",
+    "chloroblast",
+    "circlethrow",
+    "clamp",
+    "clangingscales",
+    "clangoroussoul",
+    "clangoroussoulblaze",
+    "clearsmog",
+    "closecombat",
+    "coaching",
+    "coil",
+    "collisioncourse",
+    "combattorque",
+    "cometpunch",
+    "comeuppance",
+    "confide",
+    "confuseray",
+    "confusion",
+    "constrict",
+    "continentalcrush",
+    "conversion",
+    "conversion2",
+    "copycat",
+    "coreenforcer",
+    "corkscrewcrash",
+    "corrosivegas",
+    "cosmicpower",
+    "cottonguard",
+    "cottonspore",
+    "counter",
+    "courtchange",
+    "covet",
+    "crabhammer",
+    "craftyshield",
+    "crosschop",
+    "crosspoison",
+    "crunch",
+    "crushclaw",
+    "crushgrip",
+    "curse",
+    "cut",
+    "darkestlariat",
+    "darkpulse",
+    "dazzlinggleam",
+    "decorate",
+    "defendorder",
+    "defensecurl",
+    "defog",
+    "destinybond",
+    "detect",
+    "devastatingdrake",
+    "diamondstorm",
+    "dig",
+    "direclaw",
+    "disable",
+    "disarmingvoice",
+    "discharge",
+    "dive",
+    "dizzypunch",
+    "doodle",
+    "doomdesire",
+    "doublehit",
+    "doubleironbash",
+    "doublekick",
+    "doubleshock",
+    "doubleslap",
+    "doubleteam",
+    "dracometeor",
+    "dragonascent",
+    "dragonbreath",
+    "dragoncheer",
+    "dragonclaw",
+    "dragondarts",
+    "dragonenergy",
+    "dragonhammer",
+    "dragonpulse",
+    "dragonrage",
+    "dragonrush",
+    "dragontail",
+    "drainingkiss",
+    "drainpunch",
+    "dreameater",
+    "drillrun",
+    "drumbeating",
+    "dualchop",
+    "dualwingbeat",
+    "dynamaxcannon",
+    "dynamicpunch",
+    "earthpower",
+    "earthquake",
+    "echoedvoice",
+    "eerieimpulse",
+    "eeriespell",
+    "eggbomb",
+    "electricterrain",
+    "electrify",
+    "electroball",
+    "electrodrift",
+    "electroshot",
+    "electroweb",
+    "embargo",
+    "ember",
+    "encore",
+    "endeavor",
+    "endure",
+    "energyball",
+    "entrainment",
+    "eruption",
+    "esperwing",
+    "eternabeam",
+    "expandingforce",
+    "explosion",
+    "extrasensory",
+    "extremeevoboost",
+    "extremespeed",
+    "facade",
+    "fairylock",
+    "fairywind",
+    "fakeout",
+    "faketears",
+    "falsesurrender",
+    "falseswipe",
+    "featherdance",
+    "feint",
+    "feintattack",
+    "fellstinger",
+    "ficklebeam",
+    "fierydance",
+    "fierywrath",
+    "filletaway",
+    "finalgambit",
+    "fireblast",
+    "firelash",
+    "firepledge",
+    "firepunch",
+    "firespin",
+    "firstimpression",
+    "fishiousrend",
+    "fissure",
+    "flail",
+    "flameburst",
+    "flamecharge",
+    "flamethrower",
+    "flamewheel",
+    "flareblitz",
+    "flash",
+    "flashcannon",
+    "flatter",
+    "fleurcannon",
+    "fling",
+    "flipturn",
+    "floatyfall",
+    "floralhealing",
+    "flowershield",
+    "flowertrick",
+    "flyingpress",
+    "focusblast",
+    "focusenergy",
+    "focuspunch",
+    "followme",
+    "forcepalm",
+    "foresight",
+    "forestscurse",
+    "foulplay",
+    "freezedry",
+    "freezeshock",
+    "freezingglare",
+    "freezyfrost",
+    "frenzyplant",
+    "frostbreath",
+    "frustration",
+    "furycutter",
+    "furyswipes",
+    "fusionbolt",
+    "fusionflare",
+    "futuresight",
+    "gastroacid",
+    "geargrind",
+    "gearup",
+    "genesissupernova",
+    "geomancy",
+    "gigadrain",
+    "gigaimpact",
+    "gigatonhammer",
+    "gigavolthavoc",
+    "glaciallance",
+    "glaciate",
+    "glaiverush",
+    "glare",
+    "glitzyglow",
+    "grassknot",
+    "grasspledge",
+    "grasswhistle",
+    "grassyglide",
+    "grassyterrain",
+    "gravapple",
+    "gravity",
+    "growl",
+    "growth",
+    "grudge",
+    "guardianofalola",
+    "guardsplit",
+    "guardswap",
+    "guillotine",
+    "gunkshot",
+    "gust",
+    "gyroball",
+    "hail",
+    "hammerarm",
+    "happyhour",
+    "harden",
+    "hardpress",
+    "haze",
+    "headbutt",
+    "headcharge",
+    "headlongrush",
+    "headsmash",
+    "healbell",
+    "healblock",
+    "healingwish",
+    "healorder",
+    "healpulse",
+    "heartstamp",
+    "heartswap",
+    "heatwave",
+    "heavyslam",
+    "helpinghand",
+    "hex",
+    "hiddenpower",
+    "highhorsepower",
+    "highjumpkick",
+    "holdback",
+    "holdhands",
+    "honeclaws",
+    "hornattack",
+    "horndrill",
+    "hornleech",
+    "howl",
+    "hurricane",
+    "hydrocannon",
+    "hydrosteam",
+    "hydrovortex",
+    "hyperbeam",
+    "hyperdrill",
+    "hyperfang",
+    "hyperspacefury",
+    "hyperspacehole",
+    "hypervoice",
+    "iceball",
+    "icebeam",
+    "iceburn",
+    "icefang",
+    "icehammer",
+    "icepunch",
+    "iceshard",
+    "icespinner",
+    "iciclecrash",
+    "iciclespear",
+    "icywind",
+    "imprison",
+    "incinerate",
+    "infernalparade",
+    "inferno",
+    "infernooverdrive",
+    "infestation",
+    "ingrain",
+    "instruct",
+    "iondeluge",
+    "irondefense",
+    "ironhead",
+    "irontail",
+    "ivycudgel",
+    "jawlock",
+    "jetpunch",
+    "judgment",
+    "jumpkick",
+    "junglehealing",
+    "karatechop",
+    "kinesis",
+    "kingsshield",
+    "knockoff",
+    "kowtowcleave",
+    "landswrath",
+    "laserfocus",
+    "lashout",
+    "lastresort",
+    "lastrespects",
+    "lavaplume",
+    "leafage",
+    "leafblade",
+    "leafstorm",
+    "leaftornado",
+    "leechlife",
+    "leechseed",
+    "leer",
+    "letssnuggleforever",
+    "lick",
+    "lifedew",
+    "lightofruin",
+    "lightscreen",
+    "lightthatburnsthesky",
+    "liquidation",
+    "lockon",
+    "lovelykiss",
+    "lowkick",
+    "lowsweep",
+    "luckychant",
+    "luminacrash",
+    "lunarblessing",
+    "lunardance",
+    "lunge",
+    "lusterpurge",
+    "machpunch",
+    "magicalleaf",
+    "magicaltorque",
+    "magiccoat",
+    "magicpowder",
+    "magicroom",
+    "magmastorm",
+    "magnetbomb",
+    "magneticflux",
+    "magnetrise",
+    "magnitude",
+    "makeitrain",
+    "maliciousmoonsault",
+    "malignantchain",
+    "matblock",
+    "matchagotcha",
+    "maxairstream",
+    "maxdarkness",
+    "maxflare",
+    "maxflutterby",
+    "maxgeyser",
+    "maxguard",
+    "maxhailstorm",
+    "maxknuckle",
+    "maxlightning",
+    "maxmindstorm",
+    "maxooze",
+    "maxovergrowth",
+    "maxphantasm",
+    "maxquake",
+    "maxrockfall",
+    "maxstarfall",
+    "maxsteelspike",
+    "maxstrike",
+    "maxwyrmwind",
+    "meanlook",
+    "meditate",
+    "mefirst",
+    "megadrain",
+    "megahorn",
+    "megakick",
+    "megapunch",
+    "memento",
+    "menacingmoonrazemaelstrom",
+    "metalburst",
+    "metalclaw",
+    "metalsound",
+    "meteorassault",
+    "meteorbeam",
+    "meteormash",
+    "metronome",
+    "mightycleave",
+    "milkdrink",
+    "mimic",
+    "mindblown",
+    "mindreader",
+    "minimize",
+    "miracleeye",
+    "mirrorcoat",
+    "mirrormove",
+    "mirrorshot",
+    "mist",
+    "mistball",
+    "mistyexplosion",
+    "mistyterrain",
+    "moonblast",
+    "moongeistbeam",
+    "moonlight",
+    "morningsun",
+    "mortalspin",
+    "mountaingale",
+    "mudbomb",
+    "muddywater",
+    "mudshot",
+    "mudslap",
+    "mudsport",
+    "multiattack",
+    "mysticalfire",
+    "mysticalpower",
+    "nastyplot",
+    "naturalgift",
+    "naturepower",
+    "naturesmadness",
+    "needlearm",
+    "neverendingnightmare",
+    "nightdaze",
+    "nightmare",
+    "nightshade",
+    "nightslash",
+    "nihillight",
+    "nobleroar",
+    "noretreat",
+    "noxioustorque",
+    "nuzzle",
+    "oblivionwing",
+    "obstruct",
+    "oceanicoperetta",
+    "octazooka",
+    "octolock",
+    "odorsleuth",
+    "ominouswind",
+    "orderup",
+    "originpulse",
+    "outrage",
+    "overdrive",
+    "overheat",
+    "painsplit",
+    "paraboliccharge",
+    "partingshot",
+    "payback",
+    "payday",
+    "peck",
+    "perishsong",
+    "petaldance",
+    "phantomforce",
+    "photongeyser",
+    "pikapapow",
+    "pinmissile",
+    "plasmafists",
+    "playnice",
+    "playrough",
+    "pluck",
+    "poisonfang",
+    "poisongas",
+    "poisonjab",
+    "poisonpowder",
+    "poisonsting",
+    "poisontail",
+    "pollenpuff",
+    "poltergeist",
+    "populationbomb",
+    "pounce",
+    "pound",
+    "powder",
+    "powdersnow",
+    "powergem",
+    "powershift",
+    "powersplit",
+    "powerswap",
+    "powertrick",
+    "powertrip",
+    "poweruppunch",
+    "powerwhip",
+    "precipiceblades",
+    "present",
+    "prismaticlaser",
+    "protect",
+    "psybeam",
+    "psyblade",
+    "psychic",
+    "psychicfangs",
+    "psychicnoise",
+    "psychicterrain",
+    "psychoboost",
+    "psychocut",
+    "psychoshift",
+    "psychup",
+    "psyshieldbash",
+    "psyshock",
+    "psystrike",
+    "psywave",
+    "pulverizingpancake",
+    "punishment",
+    "purify",
+    "pursuit",
+    "pyroball",
+    "quash",
+    "quickattack",
+    "quickguard",
+    "quiverdance",
+    "rage",
+    "ragefist",
+    "ragepowder",
+    "ragingbull",
+    "ragingfury",
+    "rapidspin",
+    "razorleaf",
+    "razorshell",
+    "razorwind",
+    "recycle",
+    "reflect",
+    "reflecttype",
+    "refresh",
+    "relicsong",
+    "rest",
+    "retaliate",
+    "return",
+    "revelationdance",
+    "revenge",
+    "reversal",
+    "revivalblessing",
+    "risingvoltage",
+    "roar",
+    "roaroftime",
+    "rockblast",
+    "rockclimb",
+    "rockpolish",
+    "rockslide",
+    "rocksmash",
+    "rockthrow",
+    "rocktomb",
+    "rockwrecker",
+    "roleplay",
+    "rollingkick",
+    "rollout",
+    "roost",
+    "rototiller",
+    "round",
+    "ruination",
+    "sacredfire",
+    "sacredsword",
+    "safeguard",
+    "saltcure",
+    "sandattack",
+    "sandsearstorm",
+    "sandstorm",
+    "sandtomb",
+    "sappyseed",
+    "savagespinout",
+    "scald",
+    "scaleshot",
+    "scaryface",
+    "scorchingsands",
+    "scratch",
+    "screech",
+    "searingshot",
+    "searingsunrazesmash",
+    "secretsword",
+    "seedbomb",
+    "seedflare",
+    "seismictoss",
+    "selfdestruct",
+    "shadowball",
+    "shadowbone",
+    "shadowclaw",
+    "shadowforce",
+    "shadowpunch",
+    "shadowsneak",
+    "sharpen",
+    "shatteredpsyche",
+    "shedtail",
+    "sheercold",
+    "shellsidearm",
+    "shellsmash",
+    "shelltrap",
+    "shelter",
+    "shiftgear",
+    "shockwave",
+    "shoreup",
+    "signalbeam",
+    "silktrap",
+    "silverwind",
+    "simplebeam",
+    "sing",
+    "sinisterarrowraid",
+    "sizzlyslide",
+    "sketch",
+    "skillswap",
+    "skittersmack",
+    "skullbash",
+    "skyattack",
+    "skydrop",
+    "skyuppercut",
+    "slackoff",
+    "slam",
+    "slash",
+    "sleeppowder",
+    "sleeptalk",
+    "sludge",
+    "sludgebomb",
+    "sludgewave",
+    "smackdown",
+    "smartstrike",
+    "smellingsalts",
+    "smog",
+    "smokescreen",
+    "snaptrap",
+    "snarl",
+    "snatch",
+    "snipeshot",
+    "snore",
+    "snowscape",
+    "soak",
+    "softboiled",
+    "solarbeam",
+    "solarblade",
+    "sonicboom",
+    "soulstealing7starstrike",
+    "spacialrend",
+    "spark",
+    "sparklingaria",
+    "sparklyswirl",
+    "spectralthief",
+    "speedswap",
+    "spicyextract",
+    "spiderweb",
+    "spikecannon",
+    "spikyshield",
+    "spinout",
+    "spiritbreak",
+    "spiritshackle",
+    "spite",
+    "spitup",
+    "splash",
+    "splinteredstormshards",
+    "splishysplash",
+    "spore",
+    "spotlight",
+    "springtidestorm",
+    "stealthrock",
+    "steameruption",
+    "steamroller",
+    "steelbeam",
+    "steelroller",
+    "steelwing",
+    "stickyweb",
+    "stockpile",
+    "stokedsparksurfer",
+    "stomp",
+    "stompingtantrum",
+    "stoneaxe",
+    "stoneedge",
+    "storedpower",
+    "stormthrow",
+    "strangesteam",
+    "strength",
+    "strengthsap",
+    "stringshot",
+    "struggle",
+    "strugglebug",
+    "stuffcheeks",
+    "stunspore",
+    "submission",
+    "substitute",
+    "subzeroslammer",
+    "suckerpunch",
+    "sunsteelstrike",
+    "supercellslam",
+    "superfang",
+    "superpower",
+    "supersonic",
+    "supersonicskystrike",
+    "surgingstrikes",
+    "swagger",
+    "swallow",
+    "sweetkiss",
+    "sweetscent",
+    "swift",
+    "switcheroo",
+    "sworddance",
+    "swordsdance",
+    "synchronoise",
+    "synthesis",
+    "syrupbomb",
+    "tachyoncutter",
+    "tackle",
+    "tailglow",
+    "tailslap",
+    "tailwhip",
+    "tailwind",
+    "takedown",
+    "takeheart",
+    "tarshot",
+    "taunt",
+    "tearfullook",
+    "teatime",
+    "technoblast",
+    "tectonicrage",
+    "teeterdance",
+    "telekinesis",
+    "teleport",
+    "temperflare",
+    "terablast",
+    "terastarstorm",
+    "terrainpulse",
+    "thief",
+    "thousandarrows",
+    "thousandwaves",
+    "thrash",
+    "throatchop",
+    "thunder",
+    "thunderbolt",
+    "thundercage",
+    "thunderclap",
+    "thunderfang",
+    "thunderouskick",
+    "thunderpunch",
+    "thundershock",
+    "thunderwave",
+    "tickle",
+    "tidyup",
+    "topsyturvy",
+    "torchsong",
+    "torment",
+    "toxicspikes",
+    "toxicthread",
+    "trailblaze",
+    "transform",
+    "triattack",
+    "trick",
+    "trickortreat",
+    "trickroom",
+    "triplearrows",
+    "tripleaxel",
+    "tripledive",
+    "triplekick",
+    "tropkick",
+    "trumpcard",
+    "twinbeam",
+    "twineedle",
+    "twinkletackle",
+    "twister",
+    "upperhand",
+    "uproar",
+    "uturn",
+    "vacuumwave",
+    "vcreate",
+    "veeveevolley",
+    "venomdrench",
+    "venoshock",
+    "victorydance",
+    "vinewhip",
+    "visegrip",
+    "vitalthrow",
+    "voltswitch",
+    "volttackle",
+    "wakeupslap",
+    "waterfall",
+    "watergun",
+    "waterpledge",
+    "waterpulse",
+    "watershuriken",
+    "watersport",
+    "waterspout",
+    "wavecrash",
+    "weatherball",
+    "whirlpool",
+    "whirlwind",
+    "wickedblow",
+    "wickedtorque",
+    "wideguard",
+    "wildboltstorm",
+    "wildcharge",
+    "willowisp",
+    "wingattack",
+    "withdraw",
+    "wonderroom",
+    "woodhammer",
+    "workup",
+    "worryseed",
+    "wrap",
+    "wringout",
+    "xscissor",
+    "yawn",
+    "zapcannon",
+    "zenheadbutt",
+    "zingzap",
+    "zippyzap"
+  ],
+  "ruleset": "dm-1049516a58cddde77b709180",
+  "secret_power": {
+    "clock": {
+      "evidence": [],
+      "state": "unknown",
+      "unit": "tick basis",
+      "value": null
+    },
+    "cooldown": {
+      "evidence": [
+        {
+          "condition": "",
+          "expression": "2",
+          "proc": "Skill",
+          "source": "Attacks.dm:92",
+          "state": "assigned",
+          "value": 2
+        },
+        {
+          "condition": "",
+          "expression": "0",
+          "proc": "",
+          "source": "Attacks.dm:23",
+          "state": "shadowed",
+          "value": 0
+        },
+        {
+          "condition": "",
+          "source": "pz-move-mechanics.json#secretpower.cooldown",
+          "state": "mechanics",
+          "value": 2
+        }
+      ],
+      "state": "corroborated",
+      "unit": "counter",
+      "value": 2
+    },
+    "pp": {
+      "evidence": [
+        {
+          "condition": "",
+          "expression": "5",
+          "proc": "",
+          "source": "Attacks.dm:83",
+          "state": "declared",
+          "value": 5
+        },
+        {
+          "condition": "",
+          "expression": "0",
+          "proc": "",
+          "source": "Attacks.dm:13",
+          "state": "shadowed",
+          "value": 0
+        },
+        {
+          "condition": "",
+          "source": "pz-move-mechanics.json#secretpower.source_pp",
+          "state": "mechanics",
+          "value": 5
+        }
+      ],
+      "state": "corroborated",
+      "unit": "PP",
+      "value": 5
+    },
+    "range": {
+      "evidence": [
+        {
+          "condition": "",
+          "expression": "1",
+          "proc": "",
+          "source": "Attacks.dm:86",
+          "state": "declared",
+          "value": 1
+        },
+        {
+          "condition": "",
+          "expression": "0",
+          "proc": "",
+          "source": "Attacks.dm:10",
+          "state": "shadowed",
+          "value": 0
+        },
+        {
+          "condition": "",
+          "source": "pz-move-mechanics.json#secretpower.range",
+          "state": "mechanics",
+          "value": 1
+        }
+      ],
+      "state": "corroborated",
+      "unit": "tiles",
+      "value": 1
+    }
+  },
+  "unmatched_hints": [],
+  "workbook": {
+    "blank_rows": [],
+    "duplicates": {},
+    "rows": 822,
+    "unique_keys": 822,
+    "unmatched": []
+  }
+}

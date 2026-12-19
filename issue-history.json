@@ -1,5 +1,9 @@
 {
   "issues": {
+    "background-input": "Prevent TabZ from interrupting input and focus in other applications",
+    "webview-breakpoint": "WebView2 reports breakpoint exception 0x80000003 and prompts for termination",
+    "unit-control": "Identify controlled units and partners across switches in both modes",
+    "move-catalog": "Share source-backed move rules and persist observed indicators across users of each move",
     "targeting": "Recognize and select opponents",
     "pathing": "Navigate around trees and other obstacles",
     "healer": "Recognize and use the healer",
@@ -29,6 +33,11 @@
       "verified": {
         "layout": "The rendered WebView2 dashboard and cross-process test showed a 960 × 608 game area and a two-line activity panel."
       }
+    },
+    {
+      "version": "0.1.0-beta.4",
+      "reported": ["targeting", "unit-control", "move-catalog", "webview-breakpoint", "background-input"],
+      "fixed": ["targeting", "unit-control", "move-catalog", "webview-breakpoint", "background-input"]
     }
   ],
   "pending_reports": []

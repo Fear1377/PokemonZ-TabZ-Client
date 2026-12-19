@@ -82,18 +82,30 @@ def observe():
 
 
 def snap():
+    captured=time.monotonic()
     labels, pixels, ready = observe()
     if requests_guard.refuse(call, labels):
+        captured=time.monotonic()
         labels, pixels, ready = observe()
     im = Image.frombytes("RGB", (960, 608), pixels if pixels is not None else call("snap"), "raw", "BGRX")
+    annotate(im,labels,ready,captured)
+    if _identity is not None:
+        _identity.observe(im)
+    return im
+
+
+def annotate(im,labels,ready,captured):
+    """Decode labels from the same capture without requests, input or identity writes."""
+    im.info["captured"]=captured
     hud = {}
     for x, y, t in labels:
         t = t.strip()
         role_text=t.casefold()
-        # Turn announcements vary by build: some include the companion's
-        # display name (for example, "Ally BeeMon's turn") instead of the
-        # literal text "Ally turn". Preserve that role signal wherever it is
-        # rendered in the client.
+        # Chat and older battle messages cannot grant control of a unit.
+        if x<32 and y>=370:
+            role_text=""
+        if re.match(r"^(?:choose|select|switch to) (?:your |a |another )?(?:partner|pok[e\u00e9]mon)\b",role_text):
+            hud["chooser"]=True
         if re.search(r"\b(?:ally|partner)\b.*\bturn\b|\bturn\b.*\b(?:ally|partner)\b",role_text):
             hud["turnRole"]="ally"
         elif re.search(r"\b(?:player|main pok[eé]mon)\b.*\bturn\b|\bturn\b.*\b(?:player|main pok[eé]mon)\b",role_text):
@@ -121,8 +133,6 @@ def snap():
     if "hp" in hud and "level" in hud: hud["health"] = min(1, hud["hp"] / (2 * hud["level"] + 10))   # 46, 48, 50 at levels 18, 19, 20
     im.info["hud"] = hud
     im.info["game_window_active"] = ready
-    if _identity is not None:
-        _identity.observe(im)
     return im
 def pointer(): return tuple(call("pointer"))
 def snap_pointer(): return snap(), pointer()

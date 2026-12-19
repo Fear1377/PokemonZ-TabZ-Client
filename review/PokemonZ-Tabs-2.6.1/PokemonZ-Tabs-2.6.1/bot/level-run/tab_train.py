@@ -118,7 +118,7 @@ def main():
 def attach(form,game,mode,directory,training):
     info=directory/"host.json"
     info.unlink(missing_ok=True)
-    os.environ.update(PZ_TABS_INFO=str(info),PZ_CLIENT="tabs",PYTHONDONTWRITEBYTECODE="1",
+    os.environ.update(PZ_TABS_INFO=str(info),PZ_MOVE_GAME=str(game),PZ_CLIENT="tabs",PYTHONDONTWRITEBYTECODE="1",
                       PYTHONNOUSERSITE="1",PZ_RUN_DIRECTORY=str(directory))
     os.chdir(B)
     with (directory/"launcher.log").open("ab") as log:

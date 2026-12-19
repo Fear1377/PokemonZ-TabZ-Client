@@ -126,6 +126,87 @@ class InputTest(unittest.TestCase):
                 self.assertEqual(click.called, not mouse)
                 self.assertEqual(move.called, not keyboard)
 
+    def test_no_filters_when_background_or_unlocked(self):
+        hooks={}
+        callbacks=[(guard._KEYBOARD,13,None),(guard._MOUSE,14,None)]
+        with patch.object(guard,"_install",side_effect=[1001,1002]) as install, \
+                patch.object(guard,"_remove") as remove:
+            self.guard._refresh_hooks(hooks,callbacks)
+            install.assert_not_called()
+            self.guard.set_locked(True,True)
+            self.guard._refresh_hooks(hooks,callbacks)
+            self.assertEqual(len(hooks),2)
+            self.front.return_value=self.other
+            self.guard._refresh_hooks(hooks,callbacks)
+            self.assertFalse(hooks)
+            self.assertEqual(remove.call_count,2)
+            self.assertFalse(self.key())
+            self.assertFalse(self.key(0x77))
+            self.assertFalse(self.click())
+            self.mouse.assert_not_called()
+            self.assertFalse(self.takeover.is_set())
+
+    def test_background_post_preserves_capture_and_focus(self):
+        self.host.input_priority.observe()
+        with patch.object(p,"post",return_value=True) as post, \
+             patch.object(self.host,"external_capture",return_value=True) as held, \
+             patch.object(host.mine,"SetForegroundWindow") as focus:
+            self.host.op_focus()
+            with self.assertRaises(host.ManualIntervention):
+                self.host.post(self.board,0x201,1,0)
+            post.assert_not_called()
+            held.return_value=False
+            self.host.post(self.board,0x201,1,0)
+            post.assert_called_once_with(self.board,0x201,1,0)
+            focus.assert_not_called()
+
+    def test_real_background_messages_stay_on_the_game_window(self):
+        # These are two real, isolated test windows on a non-input desktop.
+        # No physical key or mouse event is synthesized.
+        focus=p.decl(p.user,"SetFocus",W.HWND,W.HWND)
+        current=p.decl(p.user,"GetFocus",W.HWND)
+        peek=p.decl(p.user,"PeekMessageW",W.BOOL,C.POINTER(W.MSG),W.HWND,W.UINT,W.UINT,W.UINT)
+        focus(self.other)
+        self.assertEqual(current(),self.other)
+        self.host.input_priority.observe()
+        with patch.object(self.host,"external_capture",return_value=False):
+            for code in (0x100,0x101,0x201,0x202):
+                self.assertTrue(self.host.post(self.board,code,0,0))
+                message=W.MSG()
+                self.assertTrue(peek(C.byref(message),self.board,code,code,1))
+                self.assertEqual(message.hWnd,self.board)
+                self.assertFalse(peek(C.byref(message),self.other,code,code,1))
+                self.assertEqual(current(),self.other)
+
+    def test_external_capture_is_checked_even_when_the_game_is_visible(self):
+        def held(tid,info):
+            info._obj.capture=self.other
+            return True
+        with patch.object(host.mine,"GetForegroundWindow",return_value=self.other), \
+                patch.object(host.mine,"GetGUIThreadInfo",side_effect=held), \
+                patch.object(host.p,"post") as send:
+            self.assertTrue(self.host.external_capture())
+            self.host.input_priority.observe()
+            for code in (0x200,0x201,0x204,0xf5):
+                with self.assertRaises(host.ManualIntervention):
+                    self.host.post(self.board,code,0,0)
+            send.assert_not_called()
+
+    def test_unrelated_window_in_same_process_rejected(self):
+        with patch.object(host.p,"post") as send:
+            with self.assertRaises(host.ManualIntervention):
+                self.host.post(self.other,0x100,0,0)
+            self.assertFalse(self.host.release(self.other,0x101,0,0))
+            send.assert_not_called()
+
+    def test_recycled_handle_never_receives_down_or_release(self):
+        with patch.object(host,"pid_of",return_value=self.host.original_pids[0]+1), \
+                patch.object(host.p,"post") as send:
+            with self.assertRaises(host.ManualIntervention):
+                self.host.post(self.board,0x100,0,0)
+            self.assertFalse(self.host.release(self.board,0x101,0,0))
+            send.assert_not_called()
+
     def test_priority(self):
         self.guard.set_locked(True, False)
         self.host.input_priority.observe()
