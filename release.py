@@ -81,6 +81,8 @@ def smoke(root):
 
 
 def test(root):
+    subprocess.run([sys.executable,'-B','issues.py','check'],cwd=root,check=True)
+    subprocess.run([sys.executable,'-B','-m','unittest','test_issues'],cwd=root,check=True)
     verify(runtime_files(root), lambda p: (root/p).read_bytes())
     smoke(root)
     for folder in ('ui', BOT/'level-run', BOT/'levels'):

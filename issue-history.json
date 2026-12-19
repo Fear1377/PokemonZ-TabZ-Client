@@ -1,0 +1,35 @@
+{
+  "issues": {
+    "targeting": "Recognize and select opponents",
+    "pathing": "Navigate around trees and other obstacles",
+    "healer": "Recognize and use the healer",
+    "black-screen": "Recover the map after a blank screen or failed handshake",
+    "layout": "Keep the game large and the activity panel small",
+    "turn-zero": "Recover when turn processing stalls at zero",
+    "single-window": "Play and train in a single window"
+  },
+  "updates": [
+    {
+      "version": "0.1.0-beta.1",
+      "reported": ["targeting", "pathing", "healer", "black-screen", "layout"],
+      "fixed": ["targeting", "pathing", "healer", "black-screen", "layout"]
+    },
+    {
+      "version": "0.1.0-beta.2",
+      "reported": ["pathing", "black-screen", "turn-zero"],
+      "fixed": ["pathing", "black-screen", "turn-zero"],
+      "verified": {
+        "pathing": "In Bug Bite Forest the live trainer localized the character behind a tree, rerouted a blocked step and continued. The game later showed Blue Nest Pass."
+      }
+    },
+    {
+      "version": "0.1.0-beta.3",
+      "reported": ["single-window"],
+      "fixed": ["single-window"],
+      "verified": {
+        "layout": "The rendered WebView2 dashboard and cross-process test showed a 960 × 608 game area and a two-line activity panel."
+      }
+    }
+  ],
+  "pending_reports": []
+}
