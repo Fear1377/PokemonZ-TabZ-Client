@@ -3,6 +3,9 @@ import base64
 import ctypes as C
 from ctypes import wintypes as W
 import io
+import queue
+import threading
+import uuid
 import json
 from pathlib import Path
 import sys
@@ -12,7 +15,8 @@ BOT = Path(__file__).resolve().parents[1] / "review" / "PokemonZ-Tabs-2.6.1" / "
 sys.path[:0] = [str(BOT / "level-run"), str(BOT / "levels")]
 from PIL import Image
 from tabs_host import Host, p, hd, pid_of, image_of, mine
-from game_view import GameUnavailable
+from game_view import GameUnavailable, RETRY_SECONDS
+import native_reconnect
 
 def windows():
     matches = []
@@ -43,7 +47,7 @@ def read_game(pair, host):
     if not enabled:
         raise RuntimeError("Close the game dialog to continue.")
     im = Image.frombytes("RGB",(960,608),pixels,"raw","BGRX")
-    state = dict(pair=pair)
+    state = dict(pair=pair, processing=host.zero)
     for x,y,value in labels:
         t=value.strip()
         if 845<=x<=880 and 58<=y<=72 and t:
@@ -60,8 +64,42 @@ def read_game(pair, host):
     state["preview"]=base64.b64encode(stream.getvalue()).decode()
     return state
 
-def watch(once=False):
+class PendingReconnect:
+    """Accept at most one command for a continuous outage in one specific tab."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.ticket = self.result = None
+        self.since = 0
+
+    def report(self, host, message, commands, now):
+        if self.ticket is None:
+            self.ticket = uuid.uuid4().hex
+            self.since = now
+        remaining = 0 if host.zero else max(0, RETRY_SECONDS - (now-self.since))
+        while not commands.empty():
+            if commands.get_nowait() != self.ticket or remaining or self.result:
+                continue
+            self.result = "Could not reconnect. Reopen the game tab."
+            try:
+                if native_reconnect.request(host):
+                    self.result = "Reconnect requested. Check the game tab and select your character if prompted."
+            except (OSError, RuntimeError):
+                self.result = "Game tab unavailable. Reopen it before restarting."
+        return dict(error=message,disconnected=True,pair=host.attached,remaining=remaining,
+                    reconnect=None if self.result else self.ticket, recovery=self.result)
+
+
+def watch(once=False, managed=False):
     pair=host=None
+    pending=PendingReconnect()
+    commands=queue.SimpleQueue()
+    if managed:
+        def listen():
+            for line in sys.stdin:
+                commands.put(line.strip())
+        threading.Thread(target=listen,daemon=True).start()
     while True:
         try:
             found=windows()
@@ -71,11 +109,14 @@ def watch(once=False):
                 raise RuntimeError("Multiple game panes visible. Show just the tab you want to use.")
             if pair!=found[0]:
                 pair=found[0]
+                pending.reset()
                 host=Host(None,None,pair)
             state=read_game(pair,host)
+            pending.reset()
         except GameUnavailable as error:
-            state={"error":str(error),"disconnected":True}
+            state=pending.report(host,str(error),commands,time.monotonic())
         except Exception as error:
+            pending.reset()
             state={"error":str(error)}
         if once:
             state.pop("preview",None)
@@ -85,4 +126,4 @@ def watch(once=False):
         time.sleep(.20 if pair and not state.get("error") else 1.25)
 
 if __name__=="__main__":
-    watch("--once" in sys.argv)
+    watch("--once" in sys.argv, "--managed" in sys.argv)

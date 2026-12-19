@@ -210,7 +210,8 @@ def move_panel_owner(frame, panel):
 
 
 def turn_owner(frame, roster=None, panel=None):
-    if not play.roster(frame):
+    from game_view import processing
+    if processing(frame) or not play.roster(frame):
         return None
     if panel is None:
         panel=play.TABS and fast_io.ally_ready()

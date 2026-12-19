@@ -87,11 +87,25 @@ class Nav:
     def shift(s,a,b,near,span=2):
         """Tiles moved between two pictures, found by comparing them; (tiles, agreement)."""
         x0,y0,x1,y1=VIEW; a=s.gray(a)[y0:y1,x0:x1].astype(np.int16); b=s.gray(b)[y0:y1,x0:x1].astype(np.int16); best=(-1,None); mid=np.median(a)
+        h,w=a.shape
+        def agreement(dx,dy):
+            pa=a[max(0,dy):h+min(0,dy),max(0,dx):w+min(0,dx)]
+            pb=b[max(0,-dy):h+min(0,-dy),max(0,-dx):w+min(0,-dx)]
+            m=(np.abs(pa-mid)>14)|(np.abs(pb-mid)>14)
+            return (np.abs(pa-pb)<10)[m].mean() if m.sum()>400 else 0
         for dr,du in near:
-            dx,dy=px(dr,du); h,w=a.shape
+            dx,dy=px(dr,du)
             if abs(dx)>w-150 or abs(dy)>h-90: continue
-            pa=a[max(0,dy):h+min(0,dy),max(0,dx):w+min(0,dx)]; pb=b[max(0,-dy):h+min(0,-dy),max(0,-dx):w+min(0,-dx)]
-            m=(np.abs(pa-mid)>14)|(np.abs(pb-mid)>14); tex=(np.abs(pa-pb)<10)[m].mean() if m.sum()>400 else 0   # only where there is something to compare
+            tex=agreement(dx,dy)
+            if (getattr(s,'scene',None)=='Bug Bite Forest' and abs(dr)+abs(du)==1
+                    and tex < .85 and best[0] < .85):
+                # Some forest frames settle 2 pixels short or long along
+                # the same isometric axis. Never turn drift into a new tile.
+                for delta in (-1,1):
+                    candidate=agreement(dx+delta*(dx//16),dy+delta*(dy//16))
+                    if candidate>=.85:
+                        tex=candidate
+                        break
             if tex>best[0]: best=(tex,(dr,du))
         return best[1],best[0]
     def paint(s,im):
@@ -172,6 +186,18 @@ class Nav:
             im2=s.rawlook()
             k,score=s.shift(before,im2,near)
             elapsed=time.monotonic()-started
+            if (score < .85 and elapsed >= .25 and n == 1
+                    and getattr(s,'scene',None)=='Bug Bite Forest' and hasattr(s,'forest_match')):
+                # Moving sprites can drown out dark foliage in the scrolling
+                # comparison. Require two matching map fixes before accepting.
+                match=s.forest_match(im2)
+                if match and match[1]==(s.pos[0]+d[0],s.pos[1]+d[1]):
+                    if last==d:
+                        k,score=d,match[0]
+                        break
+                    last=d
+                    time.sleep(.05)
+                    continue
             if score>=.85 and k==last:
                 if k==(d[0]*n,d[1]*n) or (k!=(0,0) and elapsed>=.35):
                     break
@@ -206,7 +232,7 @@ class Nav:
             s.wall.pop(token,None)
             s.verified_frames += 1
         s.raw=im2; s.frame=nav_day(im2)
-        if moved and s.verified_frames%5==0:
+        if moved and s.verified_frames%5==0 and getattr(s,"scene",None)!="Bug Bite Forest":
             q=s.locate(2,s.field_picture(s.raw))
             if q and q[0][0]>=.64 and (len(q)==1 or q[0][0]-q[1][0]>=.07):
                 if q[0][1]!=s.pos:

@@ -108,6 +108,9 @@ def follow(player, goal, near, seconds, until=None, radius=None):
         # Stop at the first mapped area change. The new view needs to be
         # matched before another batch can use its position or sightings.
         cap=2 if (heal_detour and occupied) or player.scene=="Blue Nest Pass" else 5
+        if player.scene=="Bug Bite Forest":
+            # A tree line can hide the first blocked step of a longer batch.
+            cap=1
         key,count=movement_run(path,cap)
         current_area=area(player.pos)
         for index,tile in enumerate(path[1:count+1],1):

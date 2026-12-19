@@ -76,6 +76,9 @@ TURN_COLORS=(0x23B14D,0xFFF752,0xFF7F26,0xFC3518,0x4E76AA,0xAE4EAF)
 
 
 def owns_turn(im):
+    from game_view import processing
+    if processing(im):
+        return False
     zone=np.asarray(im)[468:574,376:585]
     red,green,blue=np.moveaxis(zone,-1,0)
     if np.count_nonzero((red>216)&(green>216)&(blue>216))<=450:

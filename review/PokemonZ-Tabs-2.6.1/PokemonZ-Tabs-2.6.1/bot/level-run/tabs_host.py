@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "pz-tabs"))
 import hd
-from game_view import GameUnavailable, blank_board, connection_issue
+from game_view import GameUnavailable, TurnWatch, RETRY_SECONDS, blank_board, connection_issue, processing_bytes
 from control_priority import ControlPriority, MANUAL_RECEIPT, ManualIntervention
 p, mine = hd.p, hd.mine
 INFO = Path(os.environ.get("PZ_TABS_INFO") or HERE / "tabs-host.json")
@@ -142,6 +142,9 @@ class Host:
     attached = None   # (app window, game window) when running inside an open app
     def __init__(s, exe, data, attached=None):
         s.exe, s.data = exe, data
+        s.turn_watch = TurnWatch()
+        s.zero = s.view_failed = s.reconnect_sent = s.auto_reconnect = False
+        s.original_pids = tuple(pid_of(h) for h in attached) if attached else ()
         if attached:
             s.attached = attached
             s.desk = Here()
@@ -240,7 +243,7 @@ class Host:
         r.left, r.top, r.right, r.bottom = -15000, 200, -15000 + a, 200 + b; w.show = 4; w.flags = 0
         mine.SetWindowPlacement(p.HANDLE(top), C.byref(w)); time.sleep(.3)
 
-    def op_snap(s):
+    def read_pixels(s):
         g = s.game()
         if s.attached and mine.IsIconic(p.HANDLE(mine.GetAncestor(p.HANDLE(g), 2))):
             raise RuntimeError("Capture paused while the game window is minimized")
@@ -261,16 +264,67 @@ class Host:
                 raise RuntimeError("Game capture surface allocation failed")
             local.surface = dc, bits, bmp, p.select(dc,bmp)
         dc,bits,_,_ = local.surface
-        for _ in range(5):
-            if not p.draw(g,dc,3):
-                raise RuntimeError("The game window could not be pictured")
-            data = C.string_at(bits, 960*608*4)
-            if not blank_board(data) and len({data[k:k+3] for k in range(0,len(data),4*997)})>2:
-                s.view_failed = False
+        if not p.draw(g,dc,3):
+            raise RuntimeError("The game window could not be pictured")
+        return C.string_at(bits, 960*608*4)
+
+    def inspect_view(s, data):
+        # A dropped connection can leave the previous red digit on a blank map.
+        # Give BYOND the full retry interval even when that digit was zero.
+        blank = blank_board(data)
+        s.zero = not blank and processing_bytes(data)
+        marker = None
+        if s.zero:
+            # Progress in the battle log or HP/PP is evidence of a live turn.
+            marker = tuple((x,y,hash(t)) for x,y,t in s.op_labels(True)
+                           if (x<20 and 380<=y<=392) or (590<=x<=655 and 468<=y<=555))
+        stalled = s.turn_watch.update(s.zero,marker)
+        s.view_failed = blank or stalled
+        return blank, stalled
+
+    def still_disconnected(s):
+        blank, stalled = s.inspect_view(s.read_pixels())
+        return blank or stalled
+
+    def op_snap(s):
+        if s.reconnect_sent:
+            raise GameUnavailable("Reconnect requested. Check the game tab before restarting.")
+        for attempt in range(5):
+            data = s.read_pixels()
+            blank, stalled = s.inspect_view(data)
+            if not blank and not stalled:
                 return data
-            s.view_failed = True
+            if stalled:
+                break
             time.sleep(.06)
-        raise GameUnavailable(connection_issue(s.op_labels(hud_only=True)))
+        reason = ("Turn processing has stayed at zero for 20 seconds." if stalled
+                  else connection_issue(s.op_labels(hud_only=True)))
+        if s.auto_reconnect:
+            # A standalone trainer has no dashboard to supervise its connection.
+            # Wait for BYOND's automatic retry before issuing one native request.
+            import native_reconnect
+            deadline = time.monotonic() + (0 if stalled else RETRY_SECONDS)
+            while time.monotonic() < deadline:
+                time.sleep(.35)
+                if not s.still_disconnected():
+                    raise ManualIntervention()
+            s.auto_reconnect = False
+            try:
+                s.reconnect_sent = native_reconnect.request(s)
+            except (OSError, RuntimeError):
+                s.reconnect_sent = False
+            print(reason, "Reconnect requested." if s.reconnect_sent else "Check the game tab.", flush=True)
+            if hasattr(s,"op_quit"):
+                s.op_quit()
+        raise GameUnavailable(reason)
+
+    def guard_action(s):
+        # Capture again just before a down/click. A disconnect can land after
+        # an otherwise valid targeting frame, leaving the old HUD on screen.
+        if getattr(s,"protect_actions",False) and not getattr(s.input_source,"manual",False):
+            s.op_snap()
+            if s.zero:
+                raise ManualIntervention()
 
     def target(s, x, y):
         """Deepest visible child of the game window under a point, with the point in that child's own coordinates."""
@@ -372,6 +426,9 @@ class Host:
     def post(s, *args):
         """Recheck after slow window lookups. Releases always use p.post directly."""
         if s.attached and not getattr(s.input_source, "manual", False):
+            if args[1] in (0x100,0x201,0x204,0xF5):
+                s.guard_action()
+                s.check_manual_input()
             s.dashboard.check()
         return p.post(*args)
 
@@ -840,6 +897,8 @@ def main():
     a = a.parse_args()
     key = os.urandom(16); pipe = rf"\\.\pipe\pz-tabs-{os.getpid()}"
     host = Host(a.exe, a.data, a.attach)
+    host.protect_actions = bool(a.attach)
+    host.auto_reconnect = bool(a.attach and not os.environ.get('PZ_DASH_STOP'))
     listener = Listener(pipe, "AF_PIPE", authkey=key)
     pending=INFO.with_suffix(".pending")
     pending.write_text(json.dumps(dict(pid=os.getpid(), pipe=pipe, key=key.hex(), observe=True, move_tiles=True, ally_moves=True)))

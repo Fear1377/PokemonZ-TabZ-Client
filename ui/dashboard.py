@@ -88,6 +88,7 @@ class Dashboard(tk.Tk):
         self.geometry("1388x868")
         self.minsize(900,640)
         self.run=self.reader=self.frame=None
+        self.reconnect_ticket=self.automatic_ticket=self.sent_ticket=None
         self.recorder=None
         self.record=tk.BooleanVar(value=False)
         self.paused=self.closing=False
@@ -115,6 +116,9 @@ class Dashboard(tk.Tk):
         label(bar,"TabZ",21,MINT,True).pack(side="left")
         label(bar,"  /  Game control",13,MUTED).pack(side="left")
         button(bar,"Open game",self.launch).pack(side="right")
+        self.reconnect_btn=button(bar,"Reconnect",self.request_reconnect)
+        self.reconnect_btn.pack(side="right",padx=(8,0))
+        self.reconnect_btn.configure(state="disabled")
         button(bar,"Route planner",lambda:os.startfile(INSTALL/"world-routes/index.html")).pack(side="right",padx=8)
         self.record_box=tk.Checkbutton(bar,text="Record run",variable=self.record,bg=BG,fg=FG,
             selectcolor=FIELD,activebackground=BG,activeforeground=MINT,font=("Segoe UI",10))
@@ -242,7 +246,7 @@ class Dashboard(tk.Tk):
             btn.configure(text="Locked" if var.get() else "Allowed",fg=GOLD if var.get() else MINT)
 
     def start(self):
-        if self.run or not self.frame:
+        if self.run or not self.frame or self.frame.get("processing"):
             return
         try:
             args=arguments(*(v.get() for v in self.vars))
@@ -277,6 +281,7 @@ class Dashboard(tk.Tk):
             self.note("Saved in recordings / "+rec.path.name)
 
     def stop(self,pause=False):
+        self.automatic_ticket=None
         self.paused=pause
         if self.run:
             self.run.stop()
@@ -292,12 +297,27 @@ class Dashboard(tk.Tk):
     def update_buttons(self):
         normal,disabled="normal","disabled"
         self.start_btn.configure(text="Resume" if self.paused else "Start",
-            state=normal if self.frame and not self.run else disabled)
+            state=normal if self.frame and not self.frame.get("processing") and not self.run else disabled)
         self.pause_btn.configure(state=normal if self.run and not self.run.stopping else disabled)
-        self.stop_btn.configure(state=normal if self.run or self.paused else disabled)
+        self.stop_btn.configure(state=normal if self.run or self.paused or self.automatic_ticket else disabled)
+        self.reconnect_btn.configure(state=normal if self.reconnect_ticket and not self.run else disabled)
+
+    def request_reconnect(self):
+        ticket=self.reconnect_ticket
+        if not ticket or self.run or self.closing or ticket==self.sent_ticket:
+            return
+        self.reconnect_ticket=self.automatic_ticket=None
+        self.sent_ticket=ticket
+        self.update_buttons()
+        try:
+            self.reader.stdin.write((ticket+"\n").encode("ascii"))
+            self.reader.stdin.flush()
+            self.note("Requesting a reconnect on the disconnected tab.")
+        except (OSError,AttributeError,ValueError):
+            self.note("Game observer unavailable. Reopen the game tab.")
 
     def monitor(self):
-        self.reader=sp.Popen([PYTHON,"-s","-B","-u",ROOT/"ui/observe.py"],cwd=ROOT,
+        self.reader=sp.Popen([PYTHON,"-s","-B","-u",ROOT/"ui/observe.py","--managed"],cwd=ROOT,stdin=sp.PIPE,
                              stdout=sp.PIPE,stderr=sp.DEVNULL,creationflags=HIDDEN)
         def read(proc):
             for line in proc.stdout:
@@ -313,11 +333,25 @@ class Dashboard(tk.Tk):
         self.seen=time.monotonic()
         valid=data.get("pair") and (data.get("area") or data.get("level"))
         self.frame=data if valid else None
+        ticket=data.get("reconnect")
+        if self.automatic_ticket != ticket:
+            self.automatic_ticket=None
+        self.reconnect_ticket=None
         if not valid:
             self.location.configure(text="Waiting for game connection" if data.get("disconnected") else "Waiting for character")
             self.board.configure(image="",text=data.get("error","Choose a character in the game window."))
-            self.info.configure(text="If reconnecting stalls, reopen the game tab. Start again when the map returns."
-                                if data.get("disconnected") else "Live preview unavailable")
+            remaining=int(data.get("remaining",0)+.999)
+            if ticket and not remaining and ticket!=self.sent_ticket:
+                self.reconnect_ticket=ticket
+            info="Live preview unavailable"
+            if data.get("disconnected"):
+                if remaining:
+                    info=f"Waiting {remaining}s for BYOND to recover."
+                elif data.get("recovery") or ticket==self.sent_ticket:
+                    info=data.get("recovery") or "Checking the game connection…"
+                else:
+                    info="Use Reconnect to refresh this tab. Check the character before restarting."
+            self.info.configure(text=info)
         else:
             if self.recorder and self.run and tuple(data["pair"])==self.run.pair:
                 self.recorder.add(data)
@@ -333,10 +367,19 @@ class Dashboard(tk.Tk):
                 items.append(f"{data['hp']} HP")
             if data.get("dialog"):
                 items.append("Dialogue open")
+            if data.get("processing"): items.append("Turn processing at 0 · input on hold")
             self.info.configure(text="    •    ".join(items))
         if self.run and not self.run.stopping and (not valid or tuple(data["pair"])!=self.run.pair):
+            same=tuple(data.get("pair",()))==self.run.pair
             self.stop()
+            if same and ticket and not self.run.takeover.is_set():
+                self.automatic_ticket=ticket
             self.note(data.get("error","Game view changed.")+" Control returned to you.")
+        if self.automatic_ticket and not self.run:
+            seconds=int(data.get("remaining",0)+.999)
+            self.info.configure(text=f"One reconnect in {seconds}s. Stop cancels." if seconds else "Requesting reconnect…")
+            if self.automatic_ticket==self.reconnect_ticket:
+                self.request_reconnect()
         self.update_buttons()
 
     def tick(self):
@@ -365,7 +408,7 @@ class Dashboard(tk.Tk):
                     self.run=None
                     for widget in self.widgets:
                         widget.configure(state="normal" if isinstance(widget,ttk.Spinbox) else "readonly")
-                    if not self.paused:
+                    if not self.paused and not self.automatic_ticket:
                         self.stop()
                     status=("Paused" if self.paused else "Manual control") if stopped else (
                             "Finished" if code==0 else f"Stopped  ·  code {code}")

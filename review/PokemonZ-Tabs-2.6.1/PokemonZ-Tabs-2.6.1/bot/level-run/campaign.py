@@ -137,7 +137,7 @@ class RunNav(nav.Nav):
         self.transit_blocks={}
 
     def run_cap(self):
-        return 1 if self.survey_only else super().run_cap()
+        return 1 if self.survey_only or self.scene==FOREST else super().run_cap()
 
     def save(self, now=False):
         # Keep the bundled atlas immutable and keep overlay changes in memory.
@@ -176,6 +176,12 @@ class RunNav(nav.Nav):
         self.paint(self.frame)
         return True
 
+    def forest_match(self, frame):
+        if self.name != "main" or hud(frame,"map") != FOREST or not campaign_battle.field_is_clear(frame):
+            return None
+        from forest_locator import locate
+        return locate(frame)
+
     def verify_transition(self, previous_area, expected_area=None, timeout=8, predicted=None):
         """Confirm a stable new HUD area and independently relocalize on its atlas.
 
@@ -189,6 +195,9 @@ class RunNav(nav.Nav):
             return frame, hud(frame, "map")
 
         def locate(frame, area):
+            forest = self.forest_match(frame)
+            if forest:
+                return forest
             picture=self.field_picture(frame)
             if predicted is not None:
                 old=self.pos
@@ -251,11 +260,23 @@ class RunNav(nav.Nav):
         anchor = self.pos
         expected = tuple(dict.fromkeys(tuple(p) for p in expected if p is not None))
         repeats = Counter()
+        tree_tile = None
         for attempt in range(4):
             frame = field if attempt==0 and field is not None else self.rawlook()
             if not campaign_battle.field_is_clear(frame):
+                tree_tile = None
                 time.sleep(.09)
                 continue
+            forest = self.forest_match(frame)
+            if forest:
+                score, tile = forest
+                if tree_tile == tile:
+                    self.emit("forest position verified from trees",tile=tile,score=round(score,3))
+                    return self.commit(frame,tile)
+                tree_tile = tile
+                time.sleep(.09)
+                continue
+            tree_tile = None
             crossing = self.locate_crossing(frame, anchor) if attempt in (0,2) else None
             if crossing:
                 matches = [crossing]
@@ -302,6 +323,8 @@ class RunNav(nav.Nav):
     def route_hint(self,tile,key,nxt):
         if self.name!="main" or self.scene not in (TOWN,MEADOW,FOREST,PASS):
             return 0
+        if self.scene==FOREST and world_routing.state(nxt) not in (1,4):
+            return None
         if self.scene==TOWN and tile==(7,4) and key=="Down":
             return None
         if (nxt in world.source_hazards() or world_routing.state(nxt) in (3,5)
