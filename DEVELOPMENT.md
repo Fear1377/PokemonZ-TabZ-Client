@@ -23,7 +23,11 @@ Close the trainer before updating. Use `git status -sb`, then `git pull --ff-onl
 - `review/Attacks`, the move workbook and the world map are source references. They stay out of the Windows download.
 - Avoid committing recordings, credentials, new session captures, personal state, dependency folders and release ZIPs. Inspect any new reference image for chat and identifiers before tracking it.
 
-## Publish a version
+## Publish from the maintainer's PC
+
+After building and tagging the release, run `publish-version.cmd`. It previews the files before publishing. Sign in as the repository owner in Git Credential Manager when prompted. The helper verifies the private destination, pushes main and the tag without force, and checks uploaded SHA-256 digests before releasing the draft. The first beta also uses the edited Mellow Meadow demo from the maintainer's recordings folder. To publish without the video, use `python -B publish.py --publish` with Git already signed in. Run `python -B publish.py` for a local file check.
+
+## Prepare a version or publish manually
 
 1. Update `VERSION` and `CHANGELOG.md`, run `python -B release.py test`, and commit the reviewed changes on main.
 2. Run `python -B release.py build` from a clean checkout. It builds from HEAD, checks the extracted package and runs all suites with clean fixtures. The temporary checkout is removed on completion. Keep only the release packages you need in `dist`.
