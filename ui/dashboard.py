@@ -82,7 +82,8 @@ def button(parent,text,command,bg=FIELD,fg=FG):
 class Dashboard(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("TabZ  •  Game control")
+        version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+        self.title(f"TabZ {version}  •  Game control")
         self.configure(bg=BG)
         self.geometry("1388x868")
         self.minsize(900,640)
