@@ -18,9 +18,9 @@ from tabs_host import Host, p, hd, pid_of, image_of, mine
 from game_view import GameUnavailable, RETRY_SECONDS
 import native_reconnect
 
-def windows():
+def windows(shell=None):
     matches = []
-    for f in p.all_windows(None, True):
+    for f in p.all_windows(shell, not shell):
         if not p.win_visible(f):
             continue
         title = C.create_unicode_buffer(100)
@@ -91,7 +91,7 @@ class PendingReconnect:
                     reconnect=None if self.result else self.ticket, recovery=self.result)
 
 
-def watch(once=False, managed=False):
+def watch(once=False, managed=False, shell=None):
     pair=host=None
     pending=PendingReconnect()
     commands=queue.SimpleQueue()
@@ -102,7 +102,7 @@ def watch(once=False, managed=False):
         threading.Thread(target=listen,daemon=True).start()
     while True:
         try:
-            found=windows()
+            found=windows(shell)
             if not found:
                 raise RuntimeError("Open a character in PokémonZ Tabs and keep Live view on.")
             if len(found)!=1:
@@ -126,4 +126,5 @@ def watch(once=False, managed=False):
         time.sleep(.20 if pair and not state.get("error") else 1.25)
 
 if __name__=="__main__":
-    watch("--once" in sys.argv, "--managed" in sys.argv)
+    shell=next((int(item[8:]) for item in sys.argv if item.startswith("--shell=")),None)
+    watch("--once" in sys.argv, "--managed" in sys.argv, shell)

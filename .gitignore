@@ -2,6 +2,7 @@
 /recordings/
 /dist/
 /build/
+/ui/host/
 *.zip
 *.mp4
 *.log

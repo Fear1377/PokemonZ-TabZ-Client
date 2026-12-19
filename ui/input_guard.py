@@ -31,6 +31,25 @@ _timer = _declare(_user, "SetTimer", C.c_size_t, W.HWND, C.c_size_t, W.UINT, C.c
 _kill_timer = _declare(_user, "KillTimer", W.BOOL, W.HWND, C.c_size_t)
 _message = _declare(_user, "GetMessageW", C.c_int, C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT)
 _foreground = _declare(_user, "GetForegroundWindow", W.HWND)
+
+
+class _GuiInfo(C.Structure):
+    _fields_ = [("size",W.DWORD),("flags",W.DWORD)] + [
+        (name,W.HWND) for name in ("active","focus","capture","menu","move","caret")
+    ] + [("rect",W.RECT)]
+
+
+_gui = _declare(_user,"GetGUIThreadInfo",W.BOOL,W.DWORD,C.POINTER(_GuiInfo))
+
+
+def _game_focused(form, game):
+    front = _foreground()
+    if front in (form,game):
+        return True
+    if not front or _ancestor(form,2)!=front:
+        return False
+    info = _GuiInfo(size=C.sizeof(_GuiInfo))
+    return bool(_gui(0,C.byref(info)) and _within(info.focus,form))
 # MSLLHOOKSTRUCT.pt is physical even for a DPI-virtualized Tk window.
 _at = _declare(_user, "WindowFromPhysicalPoint", W.HWND, W.POINT)
 _ancestor = _declare(_user, "GetAncestor", W.HWND, W.HWND, W.UINT)
@@ -87,7 +106,7 @@ class InputGuard:
         self._keys = set()
 
     def _attached(self):
-        return (_ancestor(self.game, 2) == self.form
+        return (_within(self.game, self.form)
                 and self._owner == (_identity(self.form), _identity(self.game)))
 
     def start(self):
@@ -149,8 +168,7 @@ class InputGuard:
 
     def _keyboard(self, message, address):
         vk = W.DWORD.from_address(address).value
-        front = _foreground()
-        inside = front in (self.form, self.game) and self._game_visible()
+        inside = _game_focused(self.form,self.game) and self._game_visible()
         if vk == _F8 and message in (_KEYDOWN, _SYSKEYDOWN):
             self._release()
             return inside

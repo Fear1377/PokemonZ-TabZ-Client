@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https://routes.tabz.invalid">
+<title>TabZ</title>
+<style>
+:root{color-scheme:dark;--bg:#0d141d;--line:#293644;--soft:#a1b1c4;--mint:#67e5b9;--panel:#151f2b;--white:#f2f6fb}
+*{box-sizing:border-box}
+body{padding:0;margin:0;background:var(--bg);color:var(--white);font:14px 'Segoe UI',sans-serif;user-select:none;overflow:hidden}
+[hidden]{display:none!important}
+#app{display:flex;flex-direction:column}
+header,.row,.actions,nav,.logo,.statusbar,.switch,.feed,.brand{display:flex;align-items:center}
+header{height:66px;padding:0 22px;border-bottom:1px solid var(--line);gap:28px;flex:none}
+.brand{gap:10px;font-size:23px;font-weight:700;letter-spacing:-.7px}
+.logo{width:32px;height:32px;background:var(--mint);justify-content:center;clip-path:polygon(20% 0,100% 0,100% 80%,80% 100%,0 100%,0 20%)}
+.version{font:600 11px 'Segoe UI';letter-spacing:.4px;color:var(--soft);padding-top:5px}
+nav{gap:21px;height:100%}
+button,select,input{color:inherit;font:600 14px 'Segoe UI';background:#202d3c;border:1px solid #344356;border-radius:8px;min-height:36px;padding:0 14px;outline-offset:3px}
+button,select{cursor:pointer}
+button:hover:enabled{background:#2a3b4d;border-color:#536a82}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint)}
+nav button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none!important;height:100%;color:var(--soft);padding:2px 3px 0}
+nav button.chosen{border-color:var(--mint);color:var(--white)}
+.fill{flex:1;min-width:0}
+#badge{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:13px}
+#badge i,.pin{height:8px;width:8px;border-radius:100%;background:#8393a5}
+#badge.live i{background:var(--mint);box-shadow:0 0 0 4px #1b3b37}
+#badge.live{color:var(--mint)}
+.shell{flex:1;min-height:0;padding:16px 20px 18px;display:grid;grid-template-columns:minmax(960px,1fr) 310px;gap:16px}
+main{min-height:0;display:flex;flex-direction:column;gap:10px}
+.stage,aside,.feed{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stage{flex:auto;min-height:0;display:flex;flex-direction:column}
+.statusbar{flex:none;min-height:43px;padding:0 16px;gap:14px;font-size:13px;color:var(--soft)}
+#area{font-size:15px;color:var(--white);font-weight:650}
+.pin{background:var(--mint)}
+#hp{color:#89e5bd}
+#message{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:right}
+#slot{position:relative;flex:1;min-height:0;overflow:hidden;background:#080e15;display:grid;place-items:center;text-align:center}
+#empty{max-width:410px;color:var(--soft);line-height:1.55}
+#empty h1{font-weight:650;font-size:24px;letter-spacing:-.5px;color:var(--white);margin:14px 0 5px}
+#empty p{margin:0 0 20px}
+#empty svg{color:var(--mint)}
+.primary{color:#0f302b;background:var(--mint);border-color:var(--mint);font-weight:700}
+.primary:hover:enabled{background:#83f4cf;border-color:#83f4cf}
+.feed{gap:18px;padding:9px 16px;height:68px;flex:none}
+.feed strong{font-weight:600;font-size:13px}
+#events{max-height:44px;overflow-y:auto;scrollbar-width:thin;flex:1;font-size:13px;user-select:text}
+#events div{line-height:22px;display:flex;gap:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#events time{color:var(--soft);font:12px/22px Consolas,monospace}
+aside{display:flex;flex-direction:column}
+.section{padding:17px 18px}
+.section+.section{border-top:1px solid var(--line)}
+h2{font-weight:650;margin:0 0 14px;font-size:17px;letter-spacing:-.15px}
+label,.muted{font-size:13px;color:var(--soft)}
+label{display:block;margin:12px 0 5px}
+select,input[type=number]{width:100%;height:39px;padding:0 9px;font-weight:500}
+#hint,.help{font-size:13px;line-height:1.5;color:var(--soft);margin:10px 0 0}
+.plan{flex:1;overflow:auto;scrollbar-width:thin}
+.switch{width:100%;padding:0;gap:8px;background:none!important;border:none;font-weight:500;min-height:36px;text-align:left}
+.switch small{color:var(--soft);font-size:12px}
+.track{background:#3b4c60;border-radius:15px;width:34px;height:19px;position:relative}
+.track:before{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;background:#e8eef6;border-radius:50%;transition:transform .12s}
+.switch[aria-checked=true] .track{background:var(--mint)}
+.switch[aria-checked=true] .track:before{transform:translateX(15px);background:#132e29}
+.switch[aria-checked=true] small{color:var(--mint)}
+.controls h2{margin-bottom:5px}
+#record{margin-top:7px}
+#status{font-weight:600;color:var(--mint);font-size:13px}
+.actions{gap:7px;margin-top:13px}
+.actions button{flex:1;padding:0 7px;height:41px}
+.stop{background:#422735;color:#ffbdc8;border-color:#6c3d50}
+.stop:hover:enabled{background:#593244;border-color:#a85c72}
+kbd{background:#253547;color:#cbd9e8;font:600 12px 'Segoe UI';border:1px solid #415468;border-radius:5px;padding:2px 6px}
+#atlas{background:#101823;flex:auto;border:0;width:100%}
+#compact,#miniStop{display:none}
+@media(max-height:810px){header{height:51px}.shell{padding:9px 12px 11px;gap:12px}main{gap:7px}.statusbar{min-height:34px}.feed{height:42px}#events{max-height:22px}.section{padding:12px 16px}.help{margin-top:4px}.actions{margin-top:8px}}
+@media(max-height:735px){.feed{display:none}.shell{padding:4px 10px}.statusbar{min-height:28px}header{height:44px}}
+@media(max-width:1330px){.shell{grid-template-columns:minmax(962px,1fr) 284px;padding-left:10px;padding-right:10px;gap:12px}}
+@media(max-width:1279px){.shell{display:flex;justify-content:center}main{width:100%}aside{display:none}#compact,#miniStop{display:block}.compactMode main{display:none}.compactMode aside{display:flex;width:480px}header{gap:15px}.version{display:none}}
+@media(max-height:835px){.feed{height:40px}#events{max-height:22px}}
+@media(max-height:763px){.feed{display:none}.shell{padding-top:4px;padding-bottom:4px}.statusbar{min-height:28px}header{height:44px}}
+body.signin .feed,body.signin .statusbar{display:none}
+body.signin .shell{padding-bottom:4px;padding-top:4px}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<div class="brand"><span class="logo"><svg viewBox="0 0 28 28" width="26"><path d="M6 6H23L12 18H22L19 22H5L16 10H4Z" fill="#102923"/></svg></span>TabZ <span id="version" class="version"></span></div>
+<nav><button class="chosen" id="play">Game</button><button id="routes">Route planner</button></nav>
+<div class="fill" id="badge"><i></i><span id="connection">Waiting for game</span></div>
+<button id="compact">Controls</button><button class="stop" id="miniStop">Stop</button>
+<button id="menu" disabled>Game menu</button><button id="reconnect" disabled>Reconnect</button>
+</header>
+<div class="shell" id="shell">
+<main>
+<div class="stage">
+<div class="statusbar"><span class="pin"></span><strong id="area">Game view</strong><span id="level"></span><span id="hp"></span><span class="fill" id="message">Load your character to start.</span></div>
+<div id="slot">
+<div id="empty">
+<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="4" y="6" width="40" height="29" rx="6"/><path d="M15 42h18M24 36v6M13 20h10M18 15v10M30 22h3M34 17h3"/></svg>
+<h1 id="welcome">Open your game</h1>
+<p id="guide">Sign in and choose a character here. Training stays off until you press Start.</p>
+<button id="open" class="primary">Open game</button>
+</div>
+</div>
+</div>
+<div class="feed"><strong>Activity</strong><div id="events"></div></div>
+</main>
+<aside>
+<div class="section plan">
+<h2>Training plan</h2>
+<div id="fields"></div>
+<p id="hint"></p>
+<button class="switch" role="switch" aria-checked="false" id="record"><span class="fill">Record run</span><span class="track"></span></button>
+</div>
+<div class="section controls">
+<h2>Input locks</h2>
+<button class="switch" role="switch" aria-checked="false" id="mouse"><span class="fill">Mouse</span><small>Allowed</small><span class="track"></span></button>
+<button class="switch" role="switch" aria-checked="false" id="keys"><span class="fill">Keyboard</span><small>Allowed</small><span class="track"></span></button>
+<p class="help">Locks apply to the game during training. Press <kbd>F8</kbd> to stop and unlock both.</p>
+</div>
+<div class="section">
+<div id="status">Manual control</div>
+<div class="actions"><button id="start" class="primary" disabled>Start</button><button id="pause" disabled>Pause</button><button class="stop" id="stop" disabled>Stop</button></div>
+</div>
+</aside>
+</div>
+<iframe id="atlas" title="Route planner" hidden></iframe>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), bridge=window.chrome.webview;
+const send=(op,other={})=>bridge.postMessage({op,...other});
+let config,fields=[],dock={},state={},map=false,controls=false;
+const compact=matchMedia('(max-width:1279px)');
+function bounds(){
+  const r=$('slot').getBoundingClientRect(),d=devicePixelRatio;
+  if(r.width>0)send('layout',{x:Math.round(r.x*d),y:Math.round(r.y*d),w:Math.round(r.width*d),h:Math.round(r.height*d)});
+}
+function size(){
+  $('app').style.zoom=1/devicePixelRatio;
+  $('app').style.height=innerHeight*devicePixelRatio+'px';
+  requestAnimationFrame(bounds);
+}
+function view(atlas=false,settings=false){
+  map=atlas;controls=settings&&compact.matches;
+  $('shell').hidden=map;$('atlas').hidden=!map;
+  if(map&&!$('atlas').getAttribute('src'))$('atlas').src='https://routes.tabz.invalid/index.html';
+  $('shell').classList.toggle('compactMode',controls);
+  $('play').classList.toggle('chosen',!map);$('routes').classList.toggle('chosen',map);
+  $('compact').textContent=controls?'Back':'Controls';
+  send('routes',{open:map||controls});requestAnimationFrame(bounds);
+}
+function toggle(id,on){
+  $(id).setAttribute('aria-checked',String(on));
+  if(id!='record')$(id).querySelector('small').textContent=on?'Locked':'Allowed';
+}
+const on=id=>$(id).getAttribute('aria-checked')==='true';
+function build(c){
+  config=c;
+  fields=[Object.keys(c.modes),c.areas,null,c.species,c.roles,c.quests,c.quests].map((vals,i)=>{
+    const field=document.createElement(vals?'select':'input');
+    if(vals)for(const value of vals)field.add(new Option(value,value));
+    else {field.type='number';field.min=1;field.max=100;}
+    field.id='field'+i;field.value=c.defaults[i];
+    const name=['Mode','Area','Target level','Target','Play turns for','First quest','Last quest'][i];
+    const label=document.createElement('label');label.htmlFor=field.id;label.textContent=name;
+    const group=document.createElement('div');group.append(label,field);$('fields').append(group);
+    return field;
+  });
+  function plan(){
+    const mode=c.modes[fields[0].value];
+    fields.forEach((el,i)=>el.parentElement.hidden=![true,['level','single'].includes(mode),mode==='level',
+      mode==='species',mode==='assist',mode==='quests',mode==='quests'][i]);
+    $('hint').textContent=c.hints[mode];
+  }
+  fields[0].onchange=plan;plan();
+}
+function paint(){
+  const live=!!(state.area||state.level);
+  $('empty').hidden=!!dock.attached;
+  document.body.classList.toggle('signin',dock.attached&&(!dock.game||dock.menu));
+  $('version').textContent=dock.version?'v'+dock.version:'';
+  $('open').disabled=!!(dock.busy||dock.issue);
+  $('open').textContent=dock.busy?'Opening…':'Open game';
+  $('guide').textContent=dock.issue||'Sign in and choose a character here. Training stays off until you press Start.';
+  $('menu').disabled=!dock.game||!!state.active;
+  $('menu').textContent=dock.menu?'Back to game':'Game menu';
+  $('connection').textContent=live?'Connected':dock.attached?'Game open':'Waiting for game';
+  $('badge').classList.toggle('live',live);
+  $('message').textContent=dock.attached?state.message||'Loading…':'';
+  $('area').textContent=state.area||'Game view';
+  $('level').textContent=state.level?'Lv. '+state.level:'';
+  $('hp').textContent=state.hp!=null?state.hp+' HP':'';
+  $('status').textContent=state.status||'Manual control';
+  $('reconnect').disabled=!state.reconnect;
+  $('start').disabled=!state.ready||!dock.game||dock.menu;
+  $('start').textContent=state.paused?'Resume':'Start';
+  $('pause').disabled=!state.active||state.stopping;
+  $('miniStop').disabled=$('stop').disabled=!(state.active||state.paused||state.auto);
+  $('record').disabled=!!state.active;fields.forEach(el=>el.disabled=!!state.active);
+  for(const id of ['mouse','keys'])toggle(id,!!state[id]);
+}
+function log(time,text){
+  const line=document.createElement('div'),stamp=document.createElement('time');
+  stamp.textContent=time;line.append(stamp,document.createTextNode(text));line.title=text;
+  const box=$('events');box.append(line);if(box.childElementCount>200)box.firstChild.remove();box.scrollTop=box.scrollHeight;
+}
+bridge.addEventListener('message',e=>{
+  const m=e.data;
+  if(m.kind==='config')build(m);
+  if(m.kind==='activity'){log(m.time,m.text);return;}
+  if(m.kind==='dock')dock=m;
+  if(m.kind==='state')state=m;
+  paint();
+  if(m.kind==='config'&&fields.length===7&&fields[0].options.length===8&&$('slot').offsetWidth>=950)send('tested');
+});
+$('open').onclick=()=>{ $('open').disabled=true;send('open'); };
+$('menu').onclick=()=>{view();send('menu');};
+$('routes').onclick=()=>view(true);
+$('play').onclick=()=>view();
+$('compact').onclick=()=>view(false,!controls);
+$('record').onclick=()=>toggle('record',!on('record'));
+for(const id of ['keys','mouse'])$(id).onclick=()=>{
+  toggle(id,!on(id));send('locks',{mouse:on('mouse'),keys:on('keys')});
+};
+$('start').onclick=()=>{view();send('start',{values:fields.map(el=>el.value),record:on('record')});};
+for(const id of ['stop','pause','reconnect'])$(id).onclick=()=>send(id);
+$('miniStop').onclick=()=>send('stop');
+window.addEventListener('keydown',e=>{if(e.key==='F8'){e.preventDefault();send('stop');}});
+window.addEventListener('resize',size);
+compact.onchange=()=>view(map);
+new ResizeObserver(bounds).observe($('slot'));
+log('Ready','Choose a plan. You have control until you press Start.');
+size();send('ready');
+</script>
+</body>
+</html>

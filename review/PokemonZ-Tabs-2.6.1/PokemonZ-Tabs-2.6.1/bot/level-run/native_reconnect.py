@@ -59,9 +59,18 @@ def request(host):
     if not host.attached:
         return False
     form, game = host.attached
+    def in_tab():
+        child=game
+        for _ in range(32):
+            child=mine.GetAncestor(child,1)
+            if child==form:
+                return True
+            if not child:
+                return False
+        return False
     def valid():
         return (mine.IsWindow(game) and mine.IsWindowVisible(game) and mine.IsWindowEnabled(game)
-                and not mine.IsIconic(form) and mine.GetAncestor(game,2)==form
+                and not mine.IsIconic(mine.GetAncestor(form,2)) and in_tab()
                 and host.original_pids == (pid_of(form),pid_of(game))
                 and os.path.basename(image_of(pid_of(game))).casefold()=='dreamseeker.exe'
                 and os.path.basename(image_of(pid_of(form))).casefold()=='pokemonztabs.exe')

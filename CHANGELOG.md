@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.0-beta.3
+
+- The TabZ window uses Microsoft Edge WebView2 and hosts the interactive BYOND game pane. Sign in, play, train and view routes in the same window.
+- Open **start-dashboard.cmd** once. Use **Game menu** for character and tab controls, then **Back to game**. Leave the original Combat AI off when using TabZ.
+- At smaller window widths choose **Controls** to show the training plan. F8 still stops the trainer and releases both locks.
+- Closing TabZ lets you close the game or keep it open separately. BYOND, a Windows x64 installation of Python 3.11 or newer and the Edge WebView2 Runtime are required.
+
 ## 0.1.0-beta.2
 
 - Bug Bite Forest navigation now checks nearby tree positions against the world map, confirms single steps and reroutes around blocked paths.

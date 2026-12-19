@@ -1,16 +1,17 @@
-Open start-dashboard.cmd with Python 3 and Tk installed. The trainer uses the bundled runtime.
-Open one character in PokémonZ Tabs with Live view on. Turn off its original trainer.
-Choose a plan and press Start. One wild battle stops after one encounter.
-The dashboard shows the game. Play manually in the original game window.
-Mouse and keyboard locks apply independently while the dashboard trainer runs.
-Press F8 to stop and unlock both. Pause stops the current worker. Resume starts
-the selected plan again from the current game state.
-Record run saves a game video and an activity log in recordings. It requires
-OpenCV and NumPy in the dashboard Python. The video excludes the chat box.
-If the map goes black, the dashboard stops and waits for fresh terrain.
-If BYOND keeps reporting a failed handshake, reopen the game tab and sign in.
-Check the character and press Start after the game map returns.
-The recorded run walked from Tiny Pueblo into Mellow Meadow and defeated
-Rattata and Sentret. I paused once to fix target detection in sunlight.
-The dashboard initially missed the win. Its updated detector was checked
-against the recording. See recordings\Mellow-Meadow-live.mp4.
+TabZ for Windows
+
+Open start-dashboard.cmd. TabZ uses the Microsoft Edge WebView2 Runtime, Python 3.11 or newer and BYOND on Windows x64. Use the full extracted Windows ZIP.
+
+If you are upgrading, stop any run in the old dashboard and close that dashboard. You can keep an open game from the same installation. If you extracted the ZIP to a new folder, close the old game before opening this one.
+
+Click Open game once. Sign in to the native game pane and choose a character. Keep Live view on. Use Game menu to access the original tab controls, then Back to game to play directly. Leave the original trainer and Combat AI off when starting a plan. BYOND and the tab launcher still run locally inside the window. Login, consent and game dialogs may open separately.
+
+Choose a plan and press Start. One wild battle stops after one encounter. At narrow widths, use Controls to show the training plan. Route planner and Game switch views without pausing the run.
+
+Mouse and keyboard locks apply independently during training. F8 stops training and releases both locks. Pause stops the worker. Resume starts the plan from your current game state.
+
+Record run saves video and an activity log in recordings. Install OpenCV and NumPy in the dashboard Python to enable this option. The video excludes chat.
+
+A blank map or stalled turn stops input. The dashboard allows BYOND to recover before requesting one reconnect during an active run. Stop cancels a pending retry. If needed, use Reconnect, then choose your character and press Start when terrain is visible.
+
+When closing TabZ, choose Yes to close the game, No to keep it open separately, or Cancel to continue playing.

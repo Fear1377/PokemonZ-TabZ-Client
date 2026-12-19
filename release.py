@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from ui import build_shell
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
@@ -71,7 +72,11 @@ def smoke(root):
     def run(directory, *args, engine=True):
         exe = root/PYTHON if engine else sys.executable
         subprocess.run([exe, '-B', '-s', *args], cwd=root/directory, env=env, check=True)
-    run('ui', '-c', 'import dashboard, record_run, tkinter; assert dashboard.INSTALL.joinpath("PokemonZTabs.exe").is_file()', engine=False)
+    run('ui', '-c', 'import dashboard, record_run; assert dashboard.INSTALL.joinpath("PokemonZTabs.exe").is_file()', engine=False)
+    shell = root/'ui/host/TabZ.exe'
+    if not shell.exists():
+        build_shell.build(root)
+    subprocess.run([shell,'--self-test'],cwd=root,check=True,timeout=30,env=dict(env,TABZ_PYTHON=sys.executable))
     run('ui', '-c', 'import observe, level, tab_train, scipy; assert observe.BOT.joinpath("../world-routes/index.html").is_file()')
 
 
@@ -91,10 +96,10 @@ def ship(path):
     if path.name.startswith('test_') or 'fixtures' in path.parts or path.name.startswith('fixture-'):
         return False
     if path.is_relative_to('ui'):
-        return path.suffix == '.py'
+        return path.name=='client.html' or (path.suffix == '.py' and path.name!='build_shell.py')
     if path.is_relative_to(INSTALL):
         return True
-    return path.as_posix() in {'VERSION','README.md','CHANGELOG.md','start-dashboard.cmd','start-dashboard.ps1'}
+    return path.as_posix() in {'VERSION','CHANGELOG.md','start-dashboard.cmd','start-dashboard.ps1'}
 
 
 def build():
@@ -110,6 +115,7 @@ def build():
     dist = ROOT/'dist'
     dist.mkdir(exist_ok=True)
     output = dist/f'TabZ-v{version}-win64.zip'
+    browser_files=build_shell.build(ROOT)
     with tempfile.TemporaryDirectory(dir=dist) as temp:
         folder = Path(temp).resolve()
         package = folder/output.name
@@ -123,6 +129,9 @@ def build():
                         z.writestr(item.filename, source.read(item))
                 for p in runtime:
                     z.write(ROOT/p, p.as_posix())
+                for p in browser_files:
+                    z.write(p,p.relative_to(ROOT).as_posix())
+                z.writestr('START HERE.txt',source.read('ui/README.txt'))
                 z.writestr('REVISION.txt', git('rev-parse','HEAD'))
             # Try the exact release first, then restore only developer files and test.
             check = folder/'test'
