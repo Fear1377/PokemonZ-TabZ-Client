@@ -126,6 +126,24 @@ class Boundary:
                 if tile is None:reject("uncalibrated")
             slot=card.slot if card else self.armed.slot if mid and self.armed else None
             lease=ActionLease.issue(old,slot,mid,tile)
+            if not lease and kind=="aim" and tile is not None and self.armed:
+                # A sprite can still be moving in the first highlighted
+                # frame. Confirm the same opponent before abandoning our
+                # own selection. Do not adopt a manual or expired overlay.
+                candidates=[t for t in old.units if t.unit.tile==tile]
+                if len(candidates)==1 and candidates[0].unit.side=="hostile":
+                    prior=candidates[0].track_id
+                    for _ in range(2):
+                        probe=phase.capture()
+                        scene,_=self.observe(probe,phase,self.turn,targets)
+                        if (not self.armed or self.armed.move_id!=mid or not phase.own(probe)
+                                or self.armed.check(scene,time.monotonic())):
+                            break
+                        target=scene.at(tile)
+                        if not target:continue
+                        if target.track_id!=prior or target.unit.side!="hostile":break
+                        lease=ActionLease.issue(scene,slot,mid,tile)
+                        break
             if not lease:reject("ambiguous")
             current=phase.capture()
             fresh,cards=self.observe(current,phase,self.turn,targets)

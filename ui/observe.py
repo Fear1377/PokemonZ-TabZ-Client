@@ -104,6 +104,25 @@ class PendingReconnect:
                     reconnect=None if self.result else self.ticket, recovery=self.result)
 
 
+def load_observer(report):
+    # Loading the scientific libraries and move catalogue can take longer than
+    # the six-second frame timeout on Windows. Never publish a playable frame
+    # while loading, and bound progress so a genuine hang still recovers.
+    finished=threading.Event()
+    def progress():
+        for _ in range(12):
+            if finished.wait(2):return
+            report({"error":"Loading move recognition…","initializing":True})
+    thread=threading.Thread(target=progress,daemon=True)
+    thread.start()
+    try:
+        from passive_moves import PassiveMoves
+        return PassiveMoves
+    finally:
+        finished.set()
+        thread.join()
+
+
 def watch(once=False, managed=False, shell=None):
     pair=host=None
     watcher=None
@@ -112,6 +131,12 @@ def watch(once=False, managed=False, shell=None):
     commands=queue.SimpleQueue()
     recording=threading.Event()
     if managed:
+        # OpenBLAS initializes the Windows C runtime while importing SciPy.
+        # Do this before another thread blocks on a read from the stdin pipe.
+        try:
+            observer=load_observer(lambda state:print(json.dumps(state),flush=True))
+        except Exception:
+            observer=None
         def listen():
             for line in sys.stdin:
                 token=line.strip()
@@ -137,10 +162,9 @@ def watch(once=False, managed=False, shell=None):
                 if watcher:
                     watcher.close()
                     watcher=None
-                if enabled:
+                if enabled and observer:
                     try:
-                        from passive_moves import PassiveMoves
-                        watcher=PassiveMoves(pair)
+                        watcher=observer(pair)
                     except Exception:
                         watcher=None
             state=read_game(pair,host,watcher,recording.is_set())

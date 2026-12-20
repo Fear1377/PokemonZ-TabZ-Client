@@ -14,7 +14,7 @@ SPECIES_AREAS = {
 }
 QUEST_MODES = ("campaign", "full-campaign", "pretty-birdy", "quests")
 # Zones the level trainer can be pinned to. "auto" moves up with the character's level.
-TRAINING_AREAS = ("auto", "kove", "meadow", "forest", "pass")
+TRAINING_AREAS = ("auto", "kove", "meadow", "forest", "pass", "north-shore")
 # The surveyed quest chain, in order. "quests" mode runs any contiguous part of it.
 QUEST_STAGES = ("Little Rattie's Siblings", "Harvest Moon Flowers", "Snorlax Hungry!",
                 "Bug Problem", "Buzz Buzz Good Night", "Pretty Birdy")

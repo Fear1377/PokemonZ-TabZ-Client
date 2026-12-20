@@ -142,6 +142,9 @@ def attach(form,game,mode,directory,training):
                 entry=B.parent/"levels/battle_any.py" if mode=="assist" else B/"level.py"
                 labels={"assist":"Combat assist is watching selected turns.","species":"Species training started."}
 
+                if "--area" in training and "north-shore" in training:
+                    labels["level"]="Walking to the north shore through Blue Nest Pass."
+
                 def run_once():
                     runner=subprocess.Popen([sys.executable,"-s","-B","-u",str(entry),*training],
                                             stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=NOWIN)

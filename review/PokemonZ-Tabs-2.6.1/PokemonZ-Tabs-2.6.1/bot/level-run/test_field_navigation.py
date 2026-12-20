@@ -86,6 +86,20 @@ class RouteTests(unittest.TestCase):
 
 
 class FieldTests(unittest.TestCase):
+    def test_unconfirmed_sprite_does_not_stall_field_search(self):
+        frame=Image.new("RGB",(960,608),(80,184,24))
+        frame.info["hud"]={"map":campaign.MEADOW}
+        with (patch.object(seek,"roster",return_value=[]),
+              patch.object(seek,"approach_order",return_value=[(508,253)]),
+              patch.object(seek,"field_targets",return_value=[(508,253)]),
+              patch.object(seek,"movement",return_value=[(1,"Right")]),
+              patch.object(seek.fast_io,"snap",return_value=frame),
+              patch.object(seek.fast_io,"move") as move,
+              patch("field_control.field_click",return_value=False) as attempt):
+            self.assertFalse(seek.approach(1,initial=frame,stopped=lambda:move.called))
+            attempt.assert_called_once()
+            move.assert_called_once()
+
     def test_meadow_species_filter(self):
         with Image.open(HERE/"atlas/fixture-meadow.png") as f:
             frame=f.convert("RGB")

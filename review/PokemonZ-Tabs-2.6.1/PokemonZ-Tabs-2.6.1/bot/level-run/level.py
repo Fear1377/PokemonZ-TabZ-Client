@@ -2,7 +2,7 @@
 import argparse, atexit, json, os, subprocess, sys, time, traceback
 from datetime import datetime
 from pathlib import Path
-from training_options import SPECIES_AREAS
+from training_options import SPECIES_AREAS, TRAINING_AREAS
 from control_priority import ManualIntervention
 from training_options import EXIT_NEEDS_PLAYER, EXIT_PAUSED
 from run_recovery import RecoveryBudget, ResultsLog
@@ -10,7 +10,7 @@ B = Path(__file__).resolve().parent
 ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument("--guest", action="store_true"); ap.add_argument("--target", type=int, default=17)
 ap.add_argument("--hours", type=float, default=12); ap.add_argument("--fights", type=int, default=0)
-ap.add_argument("--area", choices=("auto", "kove", "meadow", "forest", "pass"), default="auto")
+ap.add_argument("--area", choices=TRAINING_AREAS, default="auto")
 ap.add_argument("--advance-from-kove", action="store_true",
                 help="start in Mellow Meadow and fall back if its recent loss rate exceeds 25%%")
 ap.add_argument("--stay-in-kove-through-level", type=int,
@@ -676,9 +676,112 @@ def return_to_safety(reason, budget, frame=None):
     return True
 
 
+NORTH_EDGE=(-37,227)
+NORTH_SHORE=(-37,226)
+
+
+def walk_north_shore():
+    """Follow verified terrain through Blue Nest Pass. Never seek encounters."""
+    from campaign import RunNav, PASS, nav, world_routing, world
+    if CLIENT!="tabs" or not os.environ.get("PZ_TABS_INFO"):
+        log("Open a character in the dashboard before starting this route.")
+        return EXIT_NEEDS_PLAYER
+    if world.area(NORTH_EDGE)!="Plains2" or world.area(NORTH_SHORE)!="Beach":
+        log("North shore tiles unavailable in this world map.")
+        return EXIT_NEEDS_PLAYER
+
+    path=RunNav("main",log)
+    path.allow_ordinary_encounter=False
+    path.shore_travel=True
+    deadline=time.monotonic()+min(1200,a.hours*3600)
+    failures=0
+    crossing=False
+    anchor=None
+    while time.monotonic()<deadline and not STOP.exists():
+        try:
+            frame=fast_io.snap()
+            scene=frame.info.get("hud",{}).get("map")
+            if play.roster(frame):
+                level=level_badge.read(frame)["level"]
+                result=fight("pass",level)
+                if not result or result.get("result")!="won":
+                    log("Travel paused after an unconfirmed battle or defeat.")
+                    return EXIT_NEEDS_PLAYER
+                # The next encounter can start on the very next tile.
+                if result.get("hp",1)<2/3:
+                    log("Travel paused after victory. Heal before continuing to the north shore.")
+                    return EXIT_NEEDS_PLAYER
+                log("Incidental battle won. Checking the route again.")
+                continue
+
+            if crossing and scene and scene not in world_routing.TRANSIT_AREAS:
+                # The beach shares a map name with the southern Kove. Require
+                # a local image match at the exact landing before stopping.
+                path.fix((NORTH_SHORE,),field=frame,post_battle=True)
+                if path.pos==NORTH_SHORE and path.scene==scene:
+                    log("North shore reached",tile=path.pos,area=scene)
+                    return 0
+                log("Unexpected landing after leaving Blue Nest Pass.")
+                return EXIT_NEEDS_PLAYER
+            if scene not in world_routing.TRANSIT_AREAS:
+                log("Start on the mainland between Tiny Pueblo and Blue Nest Pass.")
+                return EXIT_NEEDS_PLAYER
+            crossing=False
+            # RunNav paints each verified move into its in-memory atlas. Keep
+            # that same atlas beyond the bundled survey and across fights.
+            path.fix((anchor,) if anchor else (),field=frame,post_battle=bool(anchor))
+            # A late movement can miss the scroll comparison but pass the
+            # independent map check. Count repeated failures at one position.
+            if anchor is not None and path.pos!=anchor:
+                failures=0
+            anchor=path.pos
+            if STOP.exists():break
+            if path.pos==NORTH_EDGE and path.scene==PASS:
+                if not path.clear([NORTH_SHORE]):
+                    raise RuntimeError("The landing is occupied.")
+                crossing=True
+                path.step("Down",1)
+                if path.pos==NORTH_EDGE:
+                    raise RuntimeError("Shore crossing blocked.")
+            else:
+                reached=world_routing.follow(path,NORTH_EDGE,0,min(90,deadline-time.monotonic()),
+                                             until=lambda p:STOP.exists() or p.scene not in world_routing.TRANSIT_AREAS)
+                if not reached and path.pos==anchor:
+                    # A moving boss can cover the only forest passage for
+                    # several seconds. Recheck fresh frames before giving up.
+                    if path.transit_hazards() or path.transit_occupants():
+                        log("Waiting for a clear path",tile=path.pos)
+                        for _ in range(10):
+                            if STOP.exists():return 0
+                            time.sleep(.35)
+                    raise RuntimeError("No clear route from this tile.")
+            anchor=path.pos
+            failures=0
+        except nav.Battle:
+            anchor=path.pos
+            continue
+        except ManualIntervention:
+            return EXIT_NEEDS_PLAYER
+        except RuntimeError as error:
+            if path.frame is not None and anchor!=path.pos:
+                failures=0
+                anchor=path.pos
+            failures+=1
+            log("Rechecking north shore route",attempt=failures,reason=str(error)[:160])
+            if failures>=3:
+                log("Travel paused. Check the map before resuming.")
+                return EXIT_NEEDS_PLAYER
+            time.sleep(.6)
+    if STOP.exists():return 0
+    log("North shore travel time limit reached.")
+    return EXIT_NEEDS_PLAYER
+
+
 def main():
     global _source_navigator,_healer
     STOP.unlink(missing_ok=True); end = time.time() + a.hours * 3600; errors = misses = n = 0
+    if a.area=="north-shore":
+        return walk_north_shore()
     prepared_window = False
     battle_stalls=0
     route_retries=0

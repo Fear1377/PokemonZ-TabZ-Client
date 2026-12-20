@@ -181,6 +181,12 @@ def inside(child,root):
     return False
 
 
+def owner_pid(h):
+    pid=D()
+    pidof(h,C.byref(pid))
+    return pid.value
+
+
 def reconnect_command(board):
     # Share Dream Seeker's native menu lookup with the observer. The dashboard
     # does not otherwise load the game engine or change its Python search path.
@@ -188,11 +194,7 @@ def reconnect_command(board):
     spec=importlib.util.spec_from_file_location("native_reconnect",RUN/"native_reconnect.py")
     native=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(native)
-    def owner(h):
-        pid=D()
-        pidof(h,C.byref(pid))
-        return pid.value
-    return native.command(board,owner)
+    return native.command(board,owner_pid)
 
 
 class Port:
@@ -319,8 +321,35 @@ class Port:
             self.restart(extra)
             return "No reconnect command available. Reopening the launcher to sign in."
 
+    def is_update_log(self):
+        # The game opens its news page as a separate dialog. PrintWindow
+        # shows the client area only, omitting the native title-bar close box.
+        view,board=self.view,self.board
+        if (not self.game or not board or not view or view in (board,self.form)
+                or size(view)!=(400,400) or not visible(view) or not enabled(view)
+                or text(view,cls)!="#32770" or text(view) or parent(view,3)!=board
+                or not self.game.owns(view) or not self.game.owns(board)
+                or not inside(board,self.form)):
+            return False
+        pid=owner_pid(board)
+        # BYOND keeps hidden template buttons in the HTML dialog. Only
+        # visible controls distinguish the news browser from a choice prompt.
+        kinds={text(h,cls).casefold() for h in windows(view)}
+        return bool(pid and pid==owner_pid(view) and "button" not in kinds
+                    and "chrome_widgetwin_0" in kinds)
+
+    def close_news(self,token):
+        with self.lock:
+            verify()
+            if (token!=self.token or time.monotonic()-self.fresh>1
+                    or not self.is_update_log()):
+                return False
+            self.release()
+            return self.send(self.view,0x10)
+
     def report(self,issue):
         info=dict(attached=bool(self.form or self.view),game=bool(self.board),menu=self.menu,
+                  newsToken=self.token if self.is_update_log() else 0,
                   busy=bool(self.game and not self.form),issue=issue)
         if info!=self.last:
             self.last=info
@@ -445,6 +474,7 @@ class Port:
             if keyboard:
                 vk=int(msg["key"])
                 if not 0<=vk<=65535:return
+                if code==0x100 and vk==27 and self.close_news(msg["token"]):return
                 if code==0x101:
                     h=self.keys.pop(vk,None)
                     if h:self.send(h,code,vk,0xc0000001)

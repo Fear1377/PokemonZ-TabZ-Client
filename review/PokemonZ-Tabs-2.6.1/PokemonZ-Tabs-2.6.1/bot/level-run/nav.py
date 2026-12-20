@@ -186,16 +186,17 @@ class Nav:
             im2=s.rawlook()
             k,score=s.shift(before,im2,near)
             elapsed=time.monotonic()-started
-            if (score < .85 and elapsed >= .25 and n == 1
+            if (score < .85 and elapsed >= .25 and (n == 1 or getattr(s,'shore_travel',False))
                     and getattr(s,'scene',None)=='Bug Bite Forest' and hasattr(s,'forest_match')):
                 # Moving sprites can drown out dark foliage in the scrolling
                 # comparison. Require two matching map fixes before accepting.
                 match=s.forest_match(im2)
-                if match and match[1]==(s.pos[0]+d[0],s.pos[1]+d[1]):
-                    if last==d:
-                        k,score=d,match[0]
+                expected=(d[0]*n,d[1]*n)
+                if match and match[1]==(s.pos[0]+expected[0],s.pos[1]+expected[1]):
+                    if last==expected:
+                        k,score=expected,match[0]
                         break
-                    last=d
+                    last=expected
                     time.sleep(.05)
                     continue
             if score>=.85 and k==last:

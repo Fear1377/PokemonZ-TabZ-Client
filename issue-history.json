@@ -62,6 +62,17 @@
         "launcher-controls": "In an isolated desktop the real launcher accepted a saved account selection and a live sign-in reached the three character slots. The browser dashboard also restarted an empty launcher, accepted typing in both fields and opened and closed Training options.",
         "black-screen": "The real BYOND startup browser rendered after removing incompatible job UI limits. A separate desktop fixture reproduced the competing BYOND hub and verified title, slot and map selection."
       }
+    },
+    {
+      "version": "0.1.0-beta.8",
+      "reported": ["launcher-controls", "black-screen"],
+      "fixed": ["launcher-controls", "black-screen", "game-menu", "pathing"],
+      "verified": {
+        "launcher-controls": "The live dashboard used a saved login, loaded a character, accepted arrow keys and button clicks, and started a recorded plan after the observer fix. The scoped news handler closed the live update log.",
+        "pathing": "The live route crossed Bug Bite Forest into Blue Nest Pass and continued after a 351 XP victory. A later defeat interrupted the trip before the beach.",
+        "game-menu": "Realign and sign-out worked in the sandbox. Native reconnect left a blank map, and signing out and back in restored play.",
+        "targeting": "A live Mellow Meadow battle recorded three targeted Leech Life attacks confirmed by PP spend, followed by a win for 33 XP."
+      }
     }
   ],
   "pending_reports": []

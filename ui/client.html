@@ -119,6 +119,7 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 </div>
 <div class="bar" id="feedback" hidden>
 <div class="fill" role="status"><div id="issue"></div><div id="notice"></div></div>
+<button id="closeNews" class="primary" title="Press Esc while the update log has focus" hidden>Close update log</button>
 <button id="dismiss" hidden>Dismiss</button>
 </div>
 <div class="shell" id="shell">
@@ -184,12 +185,13 @@ function view(atlas=false,settings=false){
   $('shell').classList.toggle('compactMode',controls);
   $('play').classList.toggle('chosen',!map);$('routes').classList.toggle('chosen',map);
   $('compact').textContent=controls?'Back':'Controls';
-  send('routes',{open:map||controls});requestAnimationFrame(bounds);
+  send('routes',{open:map||controls});feedback();requestAnimationFrame(bounds);
 }
 function feedback(){
   $('issue').textContent=dock.issue||'';
+  $('closeNews').hidden=!dock.newsToken||map||controls;
   $('dismiss').hidden=!$('notice').textContent;
-  $('feedback').hidden=!dock.issue&&$('dismiss').hidden;
+  $('feedback').hidden=!dock.issue&&$('dismiss').hidden&&$('closeNews').hidden;
 }
 function notice(text){
   clearTimeout(noticeTimer);
@@ -271,7 +273,7 @@ function paint(){
   $('status').textContent=state.status||'Manual control';
   $('combat').textContent=state.combat||'';
   $('storage').hidden=!state.knowledge_error;
-  $('start').disabled=!state.ready||!dock.game||dock.menu;
+  $('start').disabled=!state.ready||!dock.game||dock.menu||!!dock.newsToken;
   $('start').textContent=state.paused?'Resume':'Start';
   $('pause').disabled=!state.active||state.stopping;
   $('miniStop').disabled=$('stop').disabled=!(state.active||state.paused||state.auto);
@@ -302,6 +304,7 @@ for(const id of Object.keys(actionOps))$(id).onclick=()=>action(id);
 $('cancelAction').onclick=()=>gameMenu(true,true);
 $('confirmAction').onclick=()=>{if(confirmation)action(confirmation);};
 $('dismiss').onclick=()=>notice('');
+$('closeNews').onclick=()=>send('closeNews',{token:dock.newsToken});
 $('routes').onclick=()=>view(true);
 $('play').onclick=()=>view();
 $('compact').onclick=()=>view(false,!controls);

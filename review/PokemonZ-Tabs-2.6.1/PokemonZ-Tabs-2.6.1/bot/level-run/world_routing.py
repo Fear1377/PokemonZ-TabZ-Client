@@ -111,6 +111,14 @@ def follow(player, goal, near, seconds, until=None, radius=None):
         if player.scene=="Bug Bite Forest":
             # A tree line can hide the first blocked step of a longer batch.
             cap=1
+        if getattr(player,"shore_travel",False) and not heal_detour and not no_motion:
+            # Only batch surveyed, straight, unoccupied ground. A partial
+            # batch or blocked edge triggers the same fresh route check below.
+            direction,span=movement_run(path,4)
+            ahead=path[1:span+1]
+            if (span>1 and all(state(tile)==1 for tile in ahead) and player.clear(ahead)
+                    and all(area(tile)==area(player.pos) for tile in ahead)):
+                cap=span
         key,count=movement_run(path,cap)
         current_area=area(player.pos)
         for index,tile in enumerate(path[1:count+1],1):

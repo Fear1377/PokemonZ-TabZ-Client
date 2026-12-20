@@ -98,12 +98,17 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
         recheck=False
         for x,y in points:
             directions=movement(x,y)
-            if directions[0][0]<=1.8 and not search.clicked(x,y):
+            if search.clicked(x,y):
+                continue
+            if directions[0][0]<=1.8:
                 if stopped():
                     return False
                 nearby=ShoreMap.pack_size(points,(x,y))
                 from field_control import field_click
                 if not field_click(frame,(x,y),points,lambda im:field_targets(im,name,species),stopped):
+                    # A sprite without a current hostile marker is not a
+                    # confirmed opponent. Re-rank until the view moves.
+                    search.tried.append((x,y))
                     time.sleep(.12)
                     frame=None
                     recheck=True

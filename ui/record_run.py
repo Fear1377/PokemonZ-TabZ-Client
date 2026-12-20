@@ -21,6 +21,8 @@ class Recording:
         self.events=self.path.with_suffix(".txt").open("w",encoding="utf-8")
         self.area=None
         self.last=None
+        self.gap=False
+        self.last_frame=self.start
 
     def event(self,message):
         self.events.write(f"{time.monotonic()-self.start:7.2f}s   {message}\n")
@@ -30,7 +32,8 @@ class Recording:
         if data.get("area")!=self.area:
             self.area=data.get("area")
             self.event(self.area or "Transition")
-        target=int(4*(time.monotonic()-self.start))
+        now=time.monotonic()
+        target=int(4*(now-self.start))
         if target<self.index:
             return
         raw=self.np.frombuffer(base64.b64decode(data["preview"]),dtype=self.np.uint8)
@@ -43,6 +46,12 @@ class Recording:
                         .68,(190,231,98),1,self.cv.LINE_AA)
         self.cv.putText(game,datetime.now().strftime("%H:%M:%S"),(18,536),self.cv.FONT_HERSHEY_SIMPLEX,
                         .64,(250,240,230),1,self.cv.LINE_AA)
+        if now-self.last_frame>3:
+            self.gap=True
+            self.event(f"Missing frames for {now-self.last_frame:.1f}s. Recording resumed.")
+            # Never stall the controls encoding a long frozen section.
+            self.index=target
+        self.last_frame=now
         while self.index<target and self.last is not None:
             self.video.write(self.last)
             self.index+=1
@@ -52,4 +61,8 @@ class Recording:
 
     def finish(self):
         self.video.release()
+        if self.last is None or time.monotonic()-self.last_frame>3:
+            self.gap=True
+            self.event("Recording ended without a recent frame.")
         self.events.close()
+        return not self.gap

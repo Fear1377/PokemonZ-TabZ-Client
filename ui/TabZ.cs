@@ -57,7 +57,7 @@ sealed class TabZ : Form {
     MemoryMappedViewAccessor pixels;
     Bitmap frame;
     byte[] buffer;
-    int sequence,token;
+    int sequence,token,newsToken;
     long lastFrame;
     bool Attached {get{return attached;}}
     void UpdateFrame() {
@@ -347,7 +347,7 @@ sealed class TabZ : Form {
         channel="TabZView_"+Guid.NewGuid().ToString("N");
         mapping=MemoryMappedFile.CreateNew("Local\\"+channel,32+1920*1200*4);
         pixels=mapping.CreateViewAccessor(0,0,MemoryMappedFileAccess.Read);
-        attached=game=menu=busy=false;sequence=token=0;
+        attached=game=menu=busy=false;sequence=token=newsToken=0;
         string args="-B -s -u ui/isolation.py dashboard "+channel+(test && fault=="launcher"?" --launcher-test":test?" --fixture \""+Application.ExecutablePath+"\"":"");
         var p=new ProcessStartInfo(python,args){
             WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
@@ -364,6 +364,7 @@ sealed class TabZ : Form {
                     if((string)row["kind"]=="dock"){
                         attached=(bool)row["attached"];game=(bool)row["game"];menu=(bool)row["menu"];
                         busy=(bool)row["busy"];problem=(string)row["issue"];
+                        newsToken=Convert.ToInt32(row["newsToken"]);
                         if(!attached){clip.Visible=false;if(frame!=null){frame.Dispose();frame=null;}}
                         SendDock();return;
                     }
@@ -427,6 +428,12 @@ sealed class TabZ : Form {
             if(!ready || Convert.ToInt32(msg["generation"])!=generation)return;
             if(op=="routes"){routes=(bool)msg["open"];if(routes)ReleaseLocal();Place();return;}
             if(op=="open"){RequestOpen();return;}
+            if(op=="closeNews"){
+                if(!routes && clip.Visible && newsToken!=0 && newsToken==token &&
+                   Convert.ToInt32(msg["token"])==token)
+                    Command(new {op=op,generation=generation,token=token});
+                return;
+            }
             if(op=="menu" || op=="restart" || op=="signout" || op=="realign" || op=="reconnect"){
                 ReleaseLocal();
                 Command(new {op=op,generation=generation});return;
@@ -440,7 +447,7 @@ sealed class TabZ : Form {
     }
     void SendDock() {
         if(!ready || closing)return;
-        var value=json.Serialize(new {kind="dock",version=version,attached=Attached,game=game,menu=menu,busy=busy,issue=problem});
+        var value=json.Serialize(new {kind="dock",version=version,attached=Attached,game=game,menu=menu,busy=busy,issue=problem,newsToken=newsToken});
         try {web.CoreWebView2.PostWebMessageAsJson(value);}
         catch(Exception){Loss(CoreWebView2ProcessFailedKind.BrowserProcessExited,generation,null);}
     }

@@ -14,12 +14,12 @@ Game menu is available from the header or F10 in TabZ. Opening it leaves trainin
 - Restart game closes the current game and reopens the launcher after confirmation.
 - Sign out opens the launcher's own menu. Choose Sign out there, or Cancel sign-in during startup.
 
-Choose a plan and press Start. One wild battle stops after one encounter. At narrow widths, use Controls to show the training plan. Route planner and Game switch views without pausing the run.
+After picking a character, choose Close update log if the news page opens. When the game shows Live, choose a plan and press Start. Walk through Blue Nest Pass heads for the far beach. Start on the mainland and check the map if the trip pauses. Travel pauses after a win below two-thirds HP so you can heal. The beach crossing is still unverified. One wild battle stops after one encounter. At narrow widths, use Controls to show the training plan. Route planner and Game switch views without pausing the run.
 
 The mouse and keyboard locks independently block manual input from the game view while training. Neither lock installs a global input hook. With TabZ in front, press F8 to stop and unlock both devices. Pause stops the worker. Resume starts from your current game state.
 
-Record run saves video and an activity log in recordings. Install OpenCV and NumPy in the dashboard Python to enable this option. The video excludes chat.
+Record run saves video and an activity log in recordings. Install OpenCV and NumPy in the dashboard Python to enable this option. The video excludes chat. If you see Incomplete recording, look for gaps in the matching text file.
 
-A blank map or stalled turn stops input. The dashboard allows BYOND to recover before requesting one reconnect during an active run. The character picker stays inside the sandbox. Stop cancels a pending retry. If needed, use Reconnect, then choose your character and press Start when terrain is visible.
+A blank map or stalled turn stops input. The dashboard allows BYOND to recover before requesting one reconnect during an active run. The character picker stays inside the sandbox. Stop cancels a pending retry. If the map stays blank for 20 seconds after a reconnect attempt, confirm Reconnect again to reopen the launcher. Sign in and choose your character. Press Start when terrain is visible.
 
 Closing TabZ ends its game session. The private desktop isolates Windows input and windows. It shares the computer, filesystem, clipboard and network. It is not a full virtual machine.

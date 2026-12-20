@@ -13,7 +13,8 @@ from session import HIDDEN, INSTALL, MOVE_DB, PYTHON, ROOT, Session
 
 MODES = {"One wild battle":"single", "Combat assist":"assist", "Train to level":"level",
          "Find a Pokémon":"species", "Quest sequence":"quests", "Karp Kove to level 10":"kove-10",
-         "Three Pidgey wins":"pidgey","Pretty Birdy quest":"pretty-birdy"}
+         "Three Pidgey wins":"pidgey","Pretty Birdy quest":"pretty-birdy",
+         "Walk through Blue Nest Pass":"shore"}
 AREAS = {"Mellow Meadow":"meadow","Karp Kove":"kove","Bug Bite Forest":"forest",
          "Blue Nest Pass":"pass","Choose by level":"auto"}
 SPECIES = {"Magikarp":"magikarp","Feebas":"feebas","Rattata":"wild_rattata","Bidoof":"bidoof"}
@@ -22,6 +23,7 @@ QUESTS = ("Little Rattie's Siblings","Harvest Moon Flowers","Snorlax Hungry!","B
           "Buzz Buzz Good Night","Pretty Birdy")
 HINTS = {
     "single":"Walk to the selected area and stop after the first battle.",
+    "shore":"Walk through Blue Nest Pass toward the far beach. Fight only when interrupted. Stop if the route or a win is uncertain.",
     "assist":"Play recognized battle turns only. You control travel.",
     "level":"Travel and battle until you reach your chosen level.",
     "species":"Seek the selected species in its known area. Other encounters can interrupt.",
@@ -33,6 +35,8 @@ HINTS = {
 
 def arguments(plan,area,level,species,role,first,last):
     mode=MODES[plan]
+    if mode=="shore":
+        return ["--mode","level","--one-fight","--area","north-shore"]
     if mode=="single":
         return ["--mode","level","--one-fight","--area",AREAS[area]]
     args=["--mode",mode]
@@ -88,8 +92,11 @@ class Controller:
     def __init__(self,shell,send=emit,fixture=False):
         self.shell,self.send=shell,send
         self.run=self.reader=self.frame=self.recorder=None
+        self.preview_retry=0
         self.auto=self.sent=self.ticket=None
         self.retry=self.seen=0
+        self.reconnect_at=None
+        self.reconnect_failed=False
         self.mouse=self.keys=self.paused=False
         self.status="Manual control"
         self.message="Load your character to start."
@@ -204,8 +211,14 @@ class Controller:
                 self.auto=token
             self.note(data.get("error","Game view changed.")+" Control returned to you.")
         if valid:
-            if self.recorder and self.run and "preview" in data and tuple(data["pair"])==self.run.pair:
-                self.recorder.add(data)
+            self.reconnect_at=None
+            self.reconnect_failed=False
+            if self.recorder and self.run and tuple(data["pair"])==self.run.pair:
+                if "preview" in data:
+                    self.recorder.add(data)
+                elif self.seen>=self.preview_retry:
+                    # A replacement reader starts with frame delivery disabled.
+                    self.request_preview()
             self.message=("Waiting for another app to release the pointer" if data.get("external_capture") and self.run else
                           "Turn at 0 · input on hold" if data.get("processing") else
                           "Waiting for control confirmation" if self.rebind and not data.get("actor_confirmed") else
@@ -216,6 +229,10 @@ class Controller:
         else:
             self.message=data.get("recovery") or ("Requesting reconnect…" if token and token==self.sent else
                 data.get("error","Choose a character in the game."))
+        if (not valid and data.get("disconnected") and self.reconnect_at is not None
+                and time.monotonic()-self.reconnect_at>=20):
+            self.reconnect_failed=True
+            self.message="Still disconnected. Reconnect again to reopen the launcher and sign in."
         if self.auto and self.ticket==self.auto and not self.run:
             if data.get("foreground",True):
                 self.reconnect()
@@ -230,9 +247,19 @@ class Controller:
         try:
             self.reader.stdin.write((self.sent+"\n").encode("ascii"))
             self.reader.stdin.flush()
+            self.reconnect_at=time.monotonic()
             self.note("Requested a reconnect on this tab.")
         except (OSError,AttributeError,ValueError):
             self.note("Observer unavailable. Reopen the game.")
+
+    def request_preview(self):
+        self.preview_retry=time.monotonic()+2
+        if self.reader:
+            try:
+                self.reader.stdin.write(b"record-on\n")
+                self.reader.stdin.flush()
+            except (OSError,ValueError):
+                self.note("Waiting for the game reader to resume recording.")
 
     def start(self,cmd):
         if not self.playable():
@@ -251,8 +278,7 @@ class Controller:
             if cmd.get("record") is True:
                 from record_run import Recording
                 self.recorder=Recording(ROOT)
-                self.reader.stdin.write(b"record-on\n")
-                self.reader.stdin.flush()
+                self.request_preview()
             session=Session(self.frame["pair"])
             self.starting=session
             if self.control_lost.is_set():
@@ -280,8 +306,10 @@ class Controller:
                     self.reader.stdin.flush()
                 except (OSError,ValueError):
                     pass
-            rec.finish()
-            self.note("Saved in recordings / "+rec.path.name)
+            if rec.finish():
+                self.note("Saved in recordings / "+rec.path.name)
+            else:
+                self.note("Incomplete recording. Check the event log in recordings / "+rec.path.stem+".txt")
 
     def stop(self,pause=False):
         self.auto=None
@@ -310,10 +338,13 @@ class Controller:
             return
         args=getattr(self,"launch_args",())
         try:
-            if op=="restart":
+            if op=="restart" or (op=="reconnect" and self.reconnect_failed):
                 message=self.port.restart(args)
+                self.reconnect_at=None
+                self.reconnect_failed=False
             elif op=="reconnect":
                 message=self.port.manual_reconnect(args)
+                self.reconnect_at=time.monotonic()
             elif op=="signout":
                 message=self.port.signout()
             elif op=="realign":
@@ -342,6 +373,9 @@ class Controller:
                 self.port.report("Unable to start the isolated game. Check your installation.")
         elif self.port and op in ("menu","restart","signout","realign","reconnect"):
             self.game_action(op)
+        elif self.port and op=="closeNews":
+            if not self.port.close_news(cmd.get("token")):
+                self.send("notice",text="The game view changed. Check the current window.")
         elif self.port and op=="input":
             self.port.input(cmd,self.run.guard if self.run else None)
         elif op=="settings":
@@ -383,6 +417,8 @@ class Controller:
             "Finished" if code==0 else f"Stopped · code {code}")
         if not stopped and not code and self.plan=="single":
             self.status=self.outcome or "No battle confirmed"
+        if self.plan=="shore" and not stopped:
+            self.status="North shore reached" if code==0 else "Travel paused · check the map"
         self.note(self.status+". Both input devices are available.")
         self.finish_recording()
 

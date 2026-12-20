@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.1.0-beta.8
+
+- Load the move reader before starting the Windows input listener. This fixes a deadlock that left Start unavailable after sign-in.
+- Close update log dismisses the game's news browser. Esc also works with focus in that panel. Hidden buttons in the dialog template no longer hide this action.
+- If BYOND still reports a disconnected game 20 seconds after reconnect, choosing Reconnect again reopens the launcher after confirmation. Choose the saved login and character manually.
+- Added Walk through Blue Nest Pass for travel toward the far beach. It checks movement against the map, avoids seeking battles and stops if it cannot verify an encounter or a route.
+- Live checks covered saved sign-in, two wins in Mellow Meadow, pause and resume in Bug Bite Forest, a win in Blue Nest Pass and sign-out. Some targets needed manual clicks. A native reconnect left the map blank. Signing out and back in restored play.
+- The character fainted in a later fight and recovered in Tiny Pueblo. The far beach remains unverified. The travel plan now pauses after a win below two-thirds HP.
+- Request recording frames again if the reader stops sending them. Flag incomplete recordings and write gaps to the event log.
+
 ## 0.1.0-beta.7
 
 - Fixed a Windows job restriction that crashed the BYOND startup renderer and a hit test that skipped browser controls. A blank startup view now shows recovery guidance after six seconds.
