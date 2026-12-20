@@ -79,8 +79,10 @@ def smoke(root):
         with tempfile.TemporaryDirectory(dir=root/'dist') as stage:
             build_shell.build(root, Path(stage))
             webview_harness.check(root,env,shell=Path(stage)/'TabZ.exe')
+            webview_harness.check(root,env,'launcher',shell=Path(stage)/'TabZ.exe')
     else:
         webview_harness.check(root,env,shell=shell)
+        webview_harness.check(root,env,'launcher',shell=shell)
     run('ui', '-c', 'import observe, level, tab_train, scipy; assert observe.BOT.joinpath("../world-routes/index.html").is_file()')
     run(BOT/'levels','-c','from move_index import index; i=index(); assert len(i.definitions)>=902 and i.fact(i.resolve("Secret Power"),"cooldown")==2')
 

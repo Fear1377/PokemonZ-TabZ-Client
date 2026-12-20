@@ -1,5 +1,6 @@
 {
   "issues": {
+    "launcher-controls": "Use the launcher buttons, text fields and game view from the dashboard",
     "background-input": "Prevent TabZ from interrupting input and focus in other applications",
     "webview-breakpoint": "WebView2 reports breakpoint exception 0x80000003 and prompts for termination",
     "unit-control": "Identify controlled units and partners across switches in both modes",
@@ -43,6 +44,14 @@
       "version": "0.1.0-beta.5",
       "reported": ["background-input"],
       "fixed": ["background-input"]
+    },
+    {
+      "version": "0.1.0-beta.6",
+      "reported": ["launcher-controls"],
+      "fixed": ["launcher-controls"],
+      "verified": {
+        "launcher-controls": "On a private desktop, the browser Open game button opened the real launcher on a blank test profile. Both fields accepted dummy text through the dashboard panel and Training options opened and closed via Cancel. No credentials were submitted."
+      }
     }
   ],
   "pending_reports": []

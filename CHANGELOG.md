@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.0-beta.6
+
+- Open game accepts a click or F2 in the dashboard. The game panel accepts its first local click while Windows is still activating the window.
+- A password hint or menu shadow can no longer replace the launcher and intercept the next click. Real dialogs such as Training options remain interactive.
+- If a private view worker fails, the dashboard offers a fresh sandbox. Both input locks remain local to the game view.
+- The launcher check now clicks Open game in WebView2, types into both empty fields on a disposable profile and opens and cancels Training options. It never submits a login.
+
 ## 0.1.0-beta.5
 
 - The native launcher, game, observer and trainer run on a private Windows desktop. The dashboard shows a copy of the game window. If isolation fails, the launcher stops.

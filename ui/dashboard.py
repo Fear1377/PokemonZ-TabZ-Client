@@ -303,8 +303,9 @@ class Controller:
         elif self.control_lost.is_set() or cmd.get("generation",0)!=self.generation:
             return
         elif self.port and op=="open":
-            try:self.port.open()
+            try:self.port.open(getattr(self,"launch_args",()))
             except (OSError,RuntimeError):
+                self.port.last=None
                 self.port.report("Unable to start the isolated game. Check your installation.")
         elif self.port and op=="menu" and not self.run:
             with self.port.lock:self.port.menu=not self.port.menu
@@ -380,7 +381,9 @@ class Controller:
                             if not data.get("attached") and self.run:self.stop()
                             self.send("dock",**data)
                         elif source=="port_error":
+                            # Stop this failed worker so the shell can offer a fresh sandbox.
                             self.suspend()
+                            break
                         elif source=="cmd":
                             self.command(data)
                         elif source is self.reader:
@@ -418,9 +421,19 @@ def main(args):
     if not re.fullmatch(r"TabZView_[a-f0-9]{32}",args[0]):
         raise RuntimeError("Invalid view channel.")
     fixture=len(args)>1 and args[1]=="--fixture"
+    probe=len(args)>1 and args[1]=="--launcher-test"
+    if probe:
+        import tempfile
+        profile=Path(tempfile.gettempdir()).resolve()/("TabZ-test-"+os.environ["TABZ_TEST_ID"])
+        if profile!=Path(os.environ["TABZ_TEST_PROFILE"]).resolve() or not profile.is_dir():
+            raise RuntimeError("Private test profile missing.")
+        profile=profile/"launcher"
+        profile.mkdir()
+        os.environ.update(LOCALAPPDATA=str(profile),APPDATA=str(profile))
     client=Controller(0,fixture=fixture)
     exe=Path(args[2]) if fixture else INSTALL/"PokemonZTabs.exe"
     client.port=Port("Local\\"+args[0],exe,lambda kind,**fields:client.events.put((kind,fields)),fixture)
+    if probe:client.launch_args=("--data",str(profile))
     client.loop()
 
 

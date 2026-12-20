@@ -104,7 +104,7 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 <svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="4" y="6" width="40" height="29" rx="6"/><path d="M15 42h18M24 36v6M13 20h10M18 15v10M30 22h3M34 17h3"/></svg>
 <h1 id="welcome">Open your game</h1>
 <p id="guide">The game opens on a private desktop. Closing TabZ ends that session.</p>
-<button id="open" class="primary">Open game</button>
+<button id="open" class="primary" aria-keyshortcuts="F2" disabled>Open game · F2</button>
 </div>
 </div>
 </div>
@@ -191,7 +191,7 @@ function paint(){
   document.body.classList.toggle('signin',dock.attached&&(!dock.game||dock.menu));
   $('version').textContent=dock.version?'v'+dock.version:'';
   $('open').disabled=!!dock.busy;
-  $('open').textContent=dock.busy?'Opening…':'Open game';
+  $('open').textContent=dock.busy?'Opening…':'Open game · F2';
   $('guide').textContent=dock.issue||'The game opens on a private desktop. Closing TabZ ends that session.';
   $('menu').disabled=!dock.game||!!state.active;
   $('menu').textContent=dock.menu?'Back to game':'Game menu';
@@ -242,7 +242,12 @@ for(const id of ['keys','mouse'])$(id).onclick=()=>{
 $('start').onclick=()=>{view();send('start',{values:fields.map(el=>el.value),record:on('record')});};
 for(const id of ['stop','pause','reconnect'])$(id).onclick=()=>send(id);
 $('miniStop').onclick=()=>send('stop');
-window.addEventListener('keydown',e=>{if(e.key==='F8'){e.preventDefault();send('stop');}});
+window.addEventListener('keydown',e=>{
+  if(e.key==='F8'){e.preventDefault();send('stop');}
+  if(e.key==='F2' && !e.repeat && !map && !controls && !dock.attached && !$('open').disabled){
+    e.preventDefault();$('open').click();
+  }
+});
 window.addEventListener('resize',size);
 compact.onchange=()=>view(map);
 new ResizeObserver(bounds).observe($('slot'));

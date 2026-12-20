@@ -68,6 +68,24 @@ class Bridge(unittest.TestCase):
             create.return_value.start.assert_called_once_with(
                 ['--mode','level','--one-fight','--area','meadow'],False,False)
 
+    def test_password_tooltip_and_shadow_are_never_interactive(self):
+        import game_port
+        for kind in ("tooltips_class32","SysShadow","WindowsForms10.tooltips_class32.app.0","IME"):
+            with patch.object(game_port,"text",return_value=kind):
+                self.assertFalse(game_port.interactive_window(7))
+        for kind in ("#32770","#32768","ComboLBox","WindowsForms10.Window.8"):
+            with patch.object(game_port,"text",return_value=kind):
+                self.assertTrue(game_port.interactive_window(7))
+
+    def test_open_failure_allows_another_attempt(self):
+        self.c.port=MagicMock()
+        self.c.port.open.side_effect=[OSError(),None]
+        cmd=dict(op="open",generation=self.c.generation)
+        self.c.command(cmd)
+        self.c.port.report.assert_called_once()
+        self.c.command(cmd)
+        self.assertEqual(self.c.port.open.call_count,2)
+
     def test_stale_input_never_relayed_to_port(self):
         self.c.port=MagicMock()
         cmd=dict(op="input",event=0x201,generation=self.c.generation-1)

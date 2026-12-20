@@ -4,7 +4,7 @@ Open start-dashboard.cmd. TabZ uses the Microsoft Edge WebView2 Runtime, Python 
 
 Stop the old trainer and close earlier copies of TabZ and PokemonZ Tabs before upgrading. Always start this version with start-dashboard.cmd. The standalone PokemonZTabs.exe in the runtime folder bypasses isolation.
 
-Choose Open game once. The launcher, game and trainer run on a private Windows desktop. The dashboard shows a live copy. Click inside the game view to type your login and choose a character. Clipboard transfers to the game are disabled. Keep Live view on. Use Game menu to access the original tab controls, then Back to game to play. Leave the original trainer and Combat AI off when starting a plan.
+Choose Open game once or press F2 in TabZ. The launcher, game and trainer run on a private Windows desktop. The dashboard shows a live copy. Click inside the game view to type your login and choose a character. Clipboard transfers to the game are disabled. Keep Live view on. Use Game menu to access the original tab controls, then Back to game to play. Leave the original trainer and Combat AI off when starting a plan.
 
 Choose a plan and press Start. One wild battle stops after one encounter. At narrow widths, use Controls to show the training plan. Route planner and Game switch views without pausing the run.
 

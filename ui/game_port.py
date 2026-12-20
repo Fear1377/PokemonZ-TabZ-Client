@@ -63,6 +63,15 @@ def windows(root=None):
     return result
 
 
+def interactive_window(hwnd):
+    # Win32 tooltips (including the password-field warning), menu shadows
+    # and input indicators can be owned by the form and still be noninteractive.
+    kind=text(hwnd,cls).casefold()
+    return kind not in {"tooltips_class32","sysshadow","ime","msctfime ui",
+                        "uac_inputindicatoroverlaywnd","uac input indicator","cicerouiwndframe"} \
+           and not kind.startswith("windowsforms10.tooltips_class32")
+
+
 def size(hwnd):
     rect=W.RECT()
     return (rect.right,rect.bottom) if client(hwnd,C.byref(rect)) else (0,0)
@@ -196,7 +205,7 @@ class Port:
             self.notify("dock",**info)
 
     def find(self):
-        owned=[h for h in windows() if self.game.owns(h) and min(size(h))>12]
+        owned=[h for h in windows() if self.game.owns(h) and min(size(h))>12 and interactive_window(h)]
         forms=[h for h in owned if pidof(h,None)==self.game.pi.tid and text(h)=="PokemonZ Tabs"]
         if not forms:
             forms=[h for h in owned if text(h)=="PokemonZ Tabs"]
@@ -210,7 +219,7 @@ class Port:
         if board!=self.board:self.menu=False
         dialogs=[h for h in owned if h!=form and enabled(h)
                  and (text(h,cls) in ("#32770","#32768","ComboLBox") or not form or not enabled(form)
-                      or parent(h,3)==form)]
+                      or (parent(h,3)==form and (windows(h) or text(h,cls).startswith("WindowsForms10."))))]
         # A persistent companion move panel must not hide the whole board.
         pop=next((h for h in dialogs if not (board and size(h)==(258,192) and not text(h))),0)
         view=pop or (form if self.menu else board or form)
