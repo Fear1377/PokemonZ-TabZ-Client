@@ -5,6 +5,7 @@ The view can send local mouse and keyboard messages to the displayed surface.
 """
 import ctypes as C
 from ctypes import wintypes as W
+import importlib.util
 import mmap
 from pathlib import Path
 import struct
@@ -29,6 +30,7 @@ enabled=api(user,"IsWindowEnabled",W.BOOL,H)
 client=api(user,"GetClientRect",W.BOOL,H,P)
 parent=api(user,"GetAncestor",H,H,W.UINT)
 post=api(user,"PostMessageW",W.BOOL,H,W.UINT,W.WPARAM,W.LPARAM)
+read_message=api(user,"SendMessageTimeoutW",W.LPARAM,H,W.UINT,W.WPARAM,W.LPARAM,W.UINT,W.UINT,P)
 move=api(user,"SetWindowPos",W.BOOL,H,H,C.c_int,C.c_int,C.c_int,C.c_int,W.UINT)
 openprocess=api(kernel,"OpenProcess",H,D,W.BOOL,D)
 childat=api(user,"ChildWindowFromPointEx",H,H,W.POINT,W.UINT)
@@ -84,13 +86,11 @@ class Game:
         self.pi=Info()
         self.fixture=fixture
         try:
-            # Restrict game descendants from global settings, clipboard use,
-            # display changes, desktop switching and ending the Windows session.
+            # Keep lifetime containment on the verified private desktop. Job UI
+            # limits prevent WebView2 from starting its sandboxed renderer.
             limits=C.create_string_buffer(144 if C.sizeof(P)==8 else 112)
             D.from_buffer(limits,16).value=0x2000
             need(setjob(self.job,9,limits,C.sizeof(limits)))
-            ui=D(0xdf)
-            need(setjob(self.job,4,C.byref(ui),C.sizeof(ui)))
             si=Startup(cb=C.sizeof(Startup),desktop="WinSta0\\"+self.desktop)
             cmd=C.create_unicode_buffer(sp.list2cmdline([str(exe),*extra]))
             need(create(str(exe),cmd,None,None,False,4|sp.CREATE_NO_WINDOW,None,str(Path(exe).parent),
@@ -158,6 +158,16 @@ class Surface:
         struct.pack_into("<I",self.page,0,self.seq)
         return True
 
+    def blank_startup(self):
+        # Check a sparse grid in memory. No login pixels leave this channel.
+        if not self.shape:return False
+        w,h=self.shape
+        for y in range(h//32,h,max(1,h//16)):
+            offset=HEADER+4*w*y
+            line=self.page[offset:offset+4*w:4*max(1,w//32)]
+            if min(line)<230:return False
+        return True
+
     def close(self):
         self.reset()
         self.page.close()
@@ -171,6 +181,20 @@ def inside(child,root):
     return False
 
 
+def reconnect_command(board):
+    # Share Dream Seeker's native menu lookup with the observer. The dashboard
+    # does not otherwise load the game engine or change its Python search path.
+    from session import RUN
+    spec=importlib.util.spec_from_file_location("native_reconnect",RUN/"native_reconnect.py")
+    native=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(native)
+    def owner(h):
+        pid=D()
+        pidof(h,C.byref(pid))
+        return pid.value
+    return native.command(board,owner)
+
+
 class Port:
     def __init__(self,tag,exe,notify,fixture=False):
         verify()
@@ -180,8 +204,9 @@ class Port:
         self.done=threading.Event()
         self.worker=threading.Thread(target=self.loop,daemon=True)
         self.game=None
+        self.extra=()
         self.form=self.board=self.view=self.token=0
-        self.menu=False
+        self.menu=self.picking=False
         self.held={}
         self.keys={}
         self.control=None
@@ -193,9 +218,106 @@ class Port:
         with self.lock:
             if self.game:return
             verify()
-            self.game=Game(self.exe,self.fixture,("--fixture",) if self.fixture else extra)
+            self.extra=tuple(extra)
+            self.game=Game(self.exe,self.fixture,("--fixture",) if self.fixture else self.extra)
             self.started=time.monotonic()
             self.report("")
+
+    def restart(self,extra=None):
+        with self.lock:
+            verify()
+            if self.game:
+                self.release()
+                if self.send(self.form,0x10):  # ask the owned launcher to close
+                    wait(self.game.pi.process,1400)
+                self.retire("")
+            self.open(self.extra if extra is None else extra)
+            return "Opening the game launcher. Sign in to continue."
+
+    def realign(self):
+        with self.lock:
+            verify()
+            if not self.game or not self.game.owns(self.form):
+                return "Open the game before realigning."
+            self.release()
+            self.control=None
+            self.menu=False
+            self.fresh=0
+            self.token+=1
+            # Reapply the launcher's normal bounds without activating it or
+            # changing its Z order. The shell scales the new capture to fit.
+            need(move(self.form,None,0,0,1040,740,SWP_NOACTIVATE|4|0x4000))
+            self.find()
+            return "Game view realigned."
+
+    def toggle_menu(self):
+        with self.lock:
+            verify()
+            if not self.game or not self.game.owns(self.form):
+                return "Open the game to show the launcher."
+            self.release()
+            if not self.menu and self.form==self.view and not self.board:
+                return "The launcher is already showing."
+            self.menu=not self.menu
+            self.find()
+            return "Showing launcher." if self.menu else "Showing game."
+
+    def button(self,label):
+        # GetWindowText cannot reliably read WinForms buttons across processes.
+        # Query only buttons, never edit fields, and bound the wait on a hung app.
+        matches=[]
+        for h in windows(self.form):
+            if (not text(h,cls).casefold().startswith("windowsforms10.button.") or not enabled(h)
+                    or not self.game.owns(h)):continue
+            buf=C.create_unicode_buffer(64)
+            result=W.WPARAM()
+            if (read_message(h,0xD,len(buf),C.addressof(buf),2,60,C.byref(result))
+                    and buf.value.replace("&","").strip()==label):
+                matches.append(h)
+        return matches[0] if len(matches)==1 else None
+
+    def signout(self):
+        with self.lock:
+            verify()
+            if not self.game or not self.game.owns(self.form):
+                return "No game is open."
+            self.release()
+            self.menu=False
+            self.find()
+            if not enabled(self.form):
+                return "Finish the launcher dialog, then choose Sign out again."
+            if not self.board and self.button("Log in"):
+                return "You are at the sign-in screen."
+            self.menu=True
+            self.find()
+            # The original launcher offers Sign out, Cancel sign-in or neither
+            # depending on the selected tab. Let the user confirm its live item.
+            button=self.button("Menu")
+            if button and inside(button,self.form):
+                w,h=size(button)
+                point=(h//2<<16)|(w//2)
+                self.send(button,0x200,0,point)
+                if self.send(button,0x201,1,point) and self.send(button,0x202,0,point):
+                    return "Choose Sign out or Cancel sign-in in the launcher menu."
+            return "In the launcher, choose Menu and then Sign out or Cancel sign-in."
+
+    def manual_reconnect(self,extra=None):
+        with self.lock:
+            verify()
+            self.release()
+            if self.game and self.game.owns(self.form):
+                self.find()
+                board=self.board
+                if board and enabled(board) and inside(board,self.form) and self.game.owns(board):
+                    action=reconnect_command(board)
+                    if action and self.game.owns(board) and inside(board,self.form) and self.send(*action):
+                        self.menu=False
+                        return "Reconnect requested. Choose your character if prompted."
+                elif self.view==self.form and self.button("Log in"):
+                    return "Sign in to connect to the game."
+            # No active game command exists during a failed BYOND startup.
+            self.restart(extra)
+            return "No reconnect command available. Reopening the launcher to sign in."
 
     def report(self,issue):
         info=dict(attached=bool(self.form or self.view),game=bool(self.board),menu=self.menu,
@@ -213,13 +335,35 @@ class Port:
         form=forms[0] if forms else 0
         if form and form!=self.form:
             move(form,None,0,0,1040,740,SWP_NOACTIVATE|4)
-        boards=[h for h in windows(form) if size(h)==(960,608) and text(h)=="Pokemon Z"
-                and (self.fixture or text(h,cls)=="#32770") and self.game.owns(h)] if form else []
+        controls=windows(form) if form else []
+        boards=[h for h in controls if size(h)==(960,608) and text(h)=="Pokemon Z"
+                and (self.fixture or text(h,cls)=="#32770") and self.game.owns(h)]
         board=boards[0] if len(boards)==1 else 0
-        if board!=self.board:self.menu=False
+        # The launcher exposes the start and slot buttons outside the game
+        # child. Reveal them once, allow a manual toggle, then expand the map.
+        picking=bool(board and any(
+            text(h,cls).casefold().startswith("windowsforms10.button.")
+            and text(h) in ("Click To Start","Slot 1","Slot 2","Slot 3")
+            and self.game.owns(h) for h in controls))
+        if board!=self.board or picking!=self.picking:
+            self.menu=self.picking=picking
+        # The WinForms launcher menu is a top-level popup on the form's UI
+        # thread. Show it even when BYOND's separate startup window is visible.
+        def launcher_dialog(h):
+            return bool(form and pidof(h,None)==pidof(form,None) and
+                        (text(h,cls).startswith("WindowsForms10.") or
+                         text(h,cls) in ("#32770","#32768","ComboLBox")))
+        # BYOND's standalone hub stays open after the real startup dialog
+        # closes. It must never replace the title, character picker or map.
         dialogs=[h for h in owned if h!=form and enabled(h)
+                 and not (form and text(h)=="BYOND" and parent(h,3)==h)
                  and (text(h,cls) in ("#32770","#32768","ComboLBox") or not form or not enabled(form)
+                      or launcher_dialog(h)
                       or (parent(h,3)==form and (windows(h) or text(h,cls).startswith("WindowsForms10."))))]
+        # After cancel or sign-out, do not hide the next login's popup.
+        if not board and not dialogs:self.menu=False
+        if self.menu and form and enabled(form):
+            dialogs=[h for h in dialogs if launcher_dialog(h)]
         # A persistent companion move panel must not hide the whole board.
         pop=next((h for h in dialogs if not (board and size(h)==(258,192) and not text(h))),0)
         view=pop or (form if self.menu else board or form)
@@ -236,6 +380,7 @@ class Port:
     def loop(self):
         try:
             verify()
+            blank_since=blank_token=None
             while not self.done.wait(.085):
                 with self.lock:
                     if not self.game:continue
@@ -243,9 +388,19 @@ class Port:
                         self.retire("Game closed. Open game to restart.")
                         continue
                     view,token=self.find()
-                    self.report("")
-                if view and self.surface.write(view,token):
-                    self.fresh=time.monotonic()
+                drawn=view and self.surface.write(view,token)
+                now=time.monotonic()
+                with self.lock:
+                    if token!=self.token or not self.game:continue
+                    if drawn:self.fresh=now
+                    blank=(view and view not in (self.form,self.board)
+                           and text(view).casefold().startswith("byond: your game is starting")
+                           and (not drawn or self.surface.blank_startup()))
+                    if not blank or blank_token!=token:
+                        blank_since=now
+                        blank_token=token
+                    self.report("BYOND hasn't drawn its startup screen. Open Game menu to reconnect or restart."
+                                if blank and now-blank_since>=6 else "")
         except Exception:
             with self.lock:
                 self.retire("Game view unavailable. Restart TabZ.")
@@ -255,7 +410,9 @@ class Port:
         local=W.POINT(x,y)
         target=self.view
         for _ in range(32):
-            c=childat(target,local,7)
+            # Chromium's renderer has WS_EX_TRANSPARENT. Skip only hidden
+            # and disabled children, then check job and desktop ownership.
+            c=childat(target,local,3)
             if not c or c==target:break
             if not self.game.owns(c):return None
             translate(target,c,C.byref(local),1)
@@ -326,10 +483,11 @@ class Port:
         self.release()
         if self.game:self.game.close()
         self.game=None
+        self.control=None
         self.view=self.form=self.board=0
         self.token+=1
         self.fresh=0
-        self.menu=False
+        self.menu=self.picking=False
         self.report(reason)
 
     def close(self):

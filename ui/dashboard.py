@@ -292,6 +292,39 @@ class Controller:
         if not pause:
             self.mouse=self.keys=False
 
+    def game_action(self,op):
+        # Stop the trainer before a manual action can change its target. Let
+        # the observer start fresh so old reconnect tickets cannot fire later.
+        self.auto=self.ticket=self.sent=None
+        self.paused=self.mouse=self.keys=False
+        self.status="Manual control"
+        if self.run:
+            self.run.close()
+            self.run=None
+        self.finish_recording()
+        self.frame=None
+        self.disconnect_reader()
+        with self.port.lock:
+            self.port.release()
+        if self.control_lost.is_set():
+            return
+        args=getattr(self,"launch_args",())
+        try:
+            if op=="restart":
+                message=self.port.restart(args)
+            elif op=="reconnect":
+                message=self.port.manual_reconnect(args)
+            elif op=="signout":
+                message=self.port.signout()
+            elif op=="realign":
+                message=self.port.realign()
+            else:
+                message=self.port.toggle_menu()
+        except (OSError,RuntimeError):
+            message="Game action unavailable. Try Restart game from Game menu."
+        self.note(message)
+        self.send("notice",text=message)
+
     def command(self,cmd):
         op=cmd.get("op")
         if op=="suspend":
@@ -307,8 +340,8 @@ class Controller:
             except (OSError,RuntimeError):
                 self.port.last=None
                 self.port.report("Unable to start the isolated game. Check your installation.")
-        elif self.port and op=="menu" and not self.run:
-            with self.port.lock:self.port.menu=not self.port.menu
+        elif self.port and op in ("menu","restart","signout","realign","reconnect"):
+            self.game_action(op)
         elif self.port and op=="input":
             self.port.input(cmd,self.run.guard if self.run else None)
         elif op=="settings":

@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.0-beta.7
+
+- Fixed a Windows job restriction that crashed the BYOND startup renderer and a hit test that skipped browser controls. A blank startup view now shows recovery guidance after six seconds.
+- Keep the private input desktop and process checks. The Windows clipboard is shared. The dashboard does not relay clipboard shortcuts.
+- Ignore the standalone BYOND hub when showing the game. Reveal Click To Start and the character slots, then expand the map. Character selection stays manual.
+- Game menu (F10) stays available during sign-in, training and connection failures. Selecting a game action stops training. Restart and reconnect ask before ending a session. Sign out opens the original launcher menu for the final choice.
+- A live sandbox sign-in reached the three character slots. The hub obscured the game during that run. A separate automated test covers the corrected window selection through to a simulated map. Live gameplay was outside this login check.
+
 ## 0.1.0-beta.6
 
 - Open game accepts a click or F2 in the dashboard. The game panel accepts its first local click while Windows is still activating the window.

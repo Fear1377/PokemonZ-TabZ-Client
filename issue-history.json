@@ -1,5 +1,6 @@
 {
   "issues": {
+    "game-menu": "Keep restart, sign out, realign and reconnect accessible throughout a session",
     "launcher-controls": "Use the launcher buttons, text fields and game view from the dashboard",
     "background-input": "Prevent TabZ from interrupting input and focus in other applications",
     "webview-breakpoint": "WebView2 reports breakpoint exception 0x80000003 and prompts for termination",
@@ -51,6 +52,15 @@
       "fixed": ["launcher-controls"],
       "verified": {
         "launcher-controls": "On a private desktop, the browser Open game button opened the real launcher on a blank test profile. Both fields accepted dummy text through the dashboard panel and Training options opened and closed via Cancel. No credentials were submitted."
+      }
+    },
+    {
+      "version": "0.1.0-beta.7",
+      "reported": ["black-screen", "launcher-controls", "game-menu"],
+      "fixed": ["black-screen", "launcher-controls", "game-menu"],
+      "verified": {
+        "launcher-controls": "In an isolated desktop the real launcher accepted a saved account selection and a live sign-in reached the three character slots. The browser dashboard also restarted an empty launcher, accepted typing in both fields and opened and closed Training options.",
+        "black-screen": "The real BYOND startup browser rendered after removing incompatible job UI limits. A separate desktop fixture reproduced the competing BYOND hub and verified title, slot and map selection."
       }
     }
   ],

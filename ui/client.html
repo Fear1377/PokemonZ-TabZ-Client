@@ -29,6 +29,18 @@ nav button.chosen{border-color:var(--mint);color:var(--white)}
 #badge i,.pin{height:8px;width:8px;border-radius:100%;background:#8393a5}
 #badge.live i{background:var(--mint);box-shadow:0 0 0 4px #1b3b37}
 #badge.live{color:var(--mint)}
+#menu{white-space:nowrap}
+#menu::after{content:'▾';margin-left:8px;color:var(--mint)}
+#menu[aria-expanded=true]{border-color:var(--mint)}
+#menu[aria-expanded=true]::after{content:'▴'}
+.bar{display:flex;align-items:center;flex:none;flex-wrap:wrap;gap:8px;padding:7px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+#gameActions{justify-content:flex-end}
+#gameActions button{white-space:nowrap}
+#gameActions .muted{margin-right:auto}
+#feedback{font-size:13px;overflow-wrap:anywhere;color:var(--mint)}
+#issue{color:#ffc678}
+#dismiss{min-height:28px;font-size:13px}
+@media(max-width:800px){header{padding:0 10px;gap:8px}#badge{overflow:hidden;white-space:nowrap}.bar{padding:6px 10px}#gameActions button{padding:0 9px}}
 .shell{flex:1;min-height:0;padding:16px 20px 18px;display:grid;grid-template-columns:minmax(960px,1fr) 310px;gap:16px}
 main{min-height:0;display:flex;flex-direction:column;gap:10px}
 .stage,aside,.feed{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -93,8 +105,22 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 <nav><button class="chosen" id="play">Game</button><button id="routes">Route planner</button></nav>
 <div class="fill" id="badge"><i></i><span id="connection">Waiting for game</span></div>
 <button id="compact">Controls</button><button class="stop" id="miniStop">Stop</button>
-<button id="menu" disabled>Game menu</button><button id="reconnect" disabled>Reconnect</button>
+<button id="menu" aria-controls="gameActions" aria-expanded="false" aria-keyshortcuts="F10" title="Game menu (F10)">Game menu</button>
 </header>
+<div class="bar" id="gameActions" role="group" aria-label="Game menu" hidden>
+<span class="muted" id="menuHint"></span>
+<button id="launcher">Show launcher</button>
+<button id="realign">Realign</button>
+<button id="reconnect" title="Use BYOND Reconnect or reopen the launcher if the game is unavailable">Reconnect</button>
+<button id="restart">Restart game</button>
+<button id="signout" class="stop" title="Choose Sign out or Cancel sign-in in the launcher menu">Sign out…</button>
+<button id="cancelAction" hidden>Cancel</button>
+<button id="confirmAction" class="stop" hidden></button>
+</div>
+<div class="bar" id="feedback" hidden>
+<div class="fill" role="status"><div id="issue"></div><div id="notice"></div></div>
+<button id="dismiss" hidden>Dismiss</button>
+</div>
 <div class="shell" id="shell">
 <main>
 <div class="stage">
@@ -138,6 +164,8 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 const $=id=>document.getElementById(id), bridge=window.chrome.webview;
 const send=(op,other={})=>bridge.postMessage({op,generation:config?.generation||0,...other});
 let config,fields=[],dock={},state={},map=false,controls=false;
+const actionOps={launcher:'menu',realign:'realign',reconnect:'reconnect',restart:'restart',signout:'signout'};
+let confirmation='',noticeTimer;
 const compact=matchMedia('(max-width:1279px)');
 function bounds(){
   const r=$('slot').getBoundingClientRect(),d=devicePixelRatio;
@@ -149,6 +177,7 @@ function size(){
   requestAnimationFrame(bounds);
 }
 function view(atlas=false,settings=false){
+  gameMenu(false);
   map=atlas;controls=settings&&compact.matches;
   $('shell').hidden=map;$('atlas').hidden=!map;
   if(map&&!$('atlas').getAttribute('src'))$('atlas').src='https://routes.tabz.invalid/index.html';
@@ -156,6 +185,46 @@ function view(atlas=false,settings=false){
   $('play').classList.toggle('chosen',!map);$('routes').classList.toggle('chosen',map);
   $('compact').textContent=controls?'Back':'Controls';
   send('routes',{open:map||controls});requestAnimationFrame(bounds);
+}
+function feedback(){
+  $('issue').textContent=dock.issue||'';
+  $('dismiss').hidden=!$('notice').textContent;
+  $('feedback').hidden=!dock.issue&&$('dismiss').hidden;
+}
+function notice(text){
+  clearTimeout(noticeTimer);
+  $('notice').textContent=text;
+  feedback();
+  if(text)noticeTimer=setTimeout(()=>notice(''),7000);
+}
+function menuHint(){
+  $('launcher').textContent=dock.menu?'Back to game':'Show launcher';
+  if(!confirmation)$('menuHint').textContent=state.active?'Game actions stop training.':'';
+}
+function gameMenu(open,keyboard=false){
+  confirmation='';
+  for(const id of Object.keys(actionOps))$(id).hidden=false;
+  $('cancelAction').hidden=$('confirmAction').hidden=true;
+  $('gameActions').hidden=!open;
+  $('menu').setAttribute('aria-expanded',String(open));
+  menuHint();
+  if(keyboard)$(open?'launcher':'menu').focus();
+  requestAnimationFrame(bounds);
+}
+function action(id){
+  if(!config){notice('Connecting to game controls…');return;}
+  if((dock.attached||dock.busy)&&(id==='restart'||id==='reconnect')&&confirmation!==id){
+    confirmation=id;
+    $('menuHint').textContent=id==='restart'?'Close this game session and restart?':'If BYOND cannot reconnect, TabZ will restart the game launcher.';
+    for(const name of Object.keys(actionOps))$(name).hidden=true;
+    $('cancelAction').hidden=$('confirmAction').hidden=false;
+    $('confirmAction').textContent=$(id).textContent;
+    $('cancelAction').focus();
+    return;
+  }
+  view();
+  notice('');
+  send(actionOps[id]);
 }
 function toggle(id,on){
   $(id).setAttribute('aria-checked',String(on));
@@ -192,9 +261,7 @@ function paint(){
   $('version').textContent=dock.version?'v'+dock.version:'';
   $('open').disabled=!!dock.busy;
   $('open').textContent=dock.busy?'Opening…':'Open game · F2';
-  $('guide').textContent=dock.issue||'The game opens on a private desktop. Closing TabZ ends that session.';
-  $('menu').disabled=!dock.game||!!state.active;
-  $('menu').textContent=dock.menu?'Back to game':'Game menu';
+  feedback();menuHint();
   $('connection').textContent=live?'Connected':dock.attached?'Game open':'Waiting for game';
   $('badge').classList.toggle('live',live);
   $('message').textContent=dock.attached?state.message||'Loading…':'';
@@ -204,7 +271,6 @@ function paint(){
   $('status').textContent=state.status||'Manual control';
   $('combat').textContent=state.combat||'';
   $('storage').hidden=!state.knowledge_error;
-  $('reconnect').disabled=!state.reconnect;
   $('start').disabled=!state.ready||!dock.game||dock.menu;
   $('start').textContent=state.paused?'Resume':'Start';
   $('pause').disabled=!state.active||state.stopping;
@@ -219,6 +285,8 @@ function log(time,text){
 }
 bridge.addEventListener('message',e=>{
   const m=e.data;
+  if(m.kind==='notice'){notice(m.text);return;}
+  if(m.kind==='gameMenu'){gameMenu($('gameActions').hidden,true);return;}
   if(m.kind==='config')build(m);
   if(m.kind==='activity'){log(m.time,m.text);return;}
   if(m.kind==='dock')dock=m;
@@ -229,7 +297,11 @@ bridge.addEventListener('message',e=>{
   }
 });
 $('open').onclick=()=>{ $('open').disabled=true;send('open'); };
-$('menu').onclick=()=>{view();send('menu');};
+$('menu').onclick=e=>gameMenu($('gameActions').hidden,e.detail===0);
+for(const id of Object.keys(actionOps))$(id).onclick=()=>action(id);
+$('cancelAction').onclick=()=>gameMenu(true,true);
+$('confirmAction').onclick=()=>{if(confirmation)action(confirmation);};
+$('dismiss').onclick=()=>notice('');
 $('routes').onclick=()=>view(true);
 $('play').onclick=()=>view();
 $('compact').onclick=()=>view(false,!controls);
@@ -240,9 +312,11 @@ for(const id of ['keys','mouse'])$(id).onclick=()=>{
   toggle(id,!on(id));send('locks',{mouse:on('mouse'),keys:on('keys')});
 };
 $('start').onclick=()=>{view();send('start',{values:fields.map(el=>el.value),record:on('record')});};
-for(const id of ['stop','pause','reconnect'])$(id).onclick=()=>send(id);
+for(const id of ['stop','pause'])$(id).onclick=()=>send(id);
 $('miniStop').onclick=()=>send('stop');
 window.addEventListener('keydown',e=>{
+  if(e.key==='F10'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey){e.preventDefault();if(!e.repeat)gameMenu($('gameActions').hidden,true);}
+  if(e.key==='Escape'&&!$('gameActions').hidden){e.preventDefault();gameMenu(false,true);}
   if(e.key==='F8'){e.preventDefault();send('stop');}
   if(e.key==='F2' && !e.repeat && !map && !controls && !dock.attached && !$('open').disabled){
     e.preventDefault();$('open').click();

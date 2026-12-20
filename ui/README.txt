@@ -4,7 +4,15 @@ Open start-dashboard.cmd. TabZ uses the Microsoft Edge WebView2 Runtime, Python 
 
 Stop the old trainer and close earlier copies of TabZ and PokemonZ Tabs before upgrading. Always start this version with start-dashboard.cmd. The standalone PokemonZTabs.exe in the runtime folder bypasses isolation.
 
-Choose Open game once or press F2 in TabZ. The launcher, game and trainer run on a private Windows desktop. The dashboard shows a live copy. Click inside the game view to type your login and choose a character. Clipboard transfers to the game are disabled. Keep Live view on. Use Game menu to access the original tab controls, then Back to game to play. Leave the original trainer and Combat AI off when starting a plan.
+Choose Open game once or press F2 in TabZ. The launcher, game and trainer run on a private Windows desktop. The dashboard shows a live copy. Click inside the game view to type your login and choose a character. Type directly in the fields. The dashboard does not forward clipboard shortcuts. Keep Live view on. Wait for BYOND to finish loading, then use Click To Start and choose your character. If needed, choose Game menu and Show launcher to reveal the original buttons. Leave the original trainer and Combat AI off when starting a plan.
+
+Game menu is available from the header or F10 in TabZ. Opening it leaves training alone. Selecting an action stops training and clears both locks.
+
+- Show launcher and Back to game switch between the original controls and the full map.
+- Realign resets the sandbox view without moving windows on your desktop.
+- Reconnect requests BYOND's reconnect command. If unavailable, it can reopen the launcher after confirmation.
+- Restart game closes the current game and reopens the launcher after confirmation.
+- Sign out opens the launcher's own menu. Choose Sign out there, or Cancel sign-in during startup.
 
 Choose a plan and press Start. One wild battle stops after one encounter. At narrow widths, use Controls to show the training plan. Route planner and Game switch views without pausing the run.
 
@@ -14,4 +22,4 @@ Record run saves video and an activity log in recordings. Install OpenCV and Num
 
 A blank map or stalled turn stops input. The dashboard allows BYOND to recover before requesting one reconnect during an active run. The character picker stays inside the sandbox. Stop cancels a pending retry. If needed, use Reconnect, then choose your character and press Start when terrain is visible.
 
-Closing TabZ ends its game session. The private desktop isolates Windows input and windows. It shares the computer, filesystem and network. It is not a full virtual machine.
+Closing TabZ ends its game session. The private desktop isolates Windows input and windows. It shares the computer, filesystem, clipboard and network. It is not a full virtual machine.

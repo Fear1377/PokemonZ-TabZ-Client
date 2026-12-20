@@ -130,19 +130,25 @@ sealed class TabZ : Form {
         clip.MouseWheel+=(s,e)=>Relay(0x20a,e.Delta,e.X,e.Y);
         clip.KeyDown+=(s,e)=>{
             if(e.KeyCode==Keys.F8){StopLocal();e.SuppressKeyPress=true;return;}
+            if(e.KeyData==Keys.F10){ToggleMenu();e.SuppressKeyPress=true;return;}
             if(e.Alt || e.Control || e.KeyCode==Keys.LWin || e.KeyCode==Keys.RWin)return;
             if(e.KeyCode==Keys.Space || e.KeyCode==Keys.Enter || e.KeyCode==Keys.Tab || e.KeyCode==Keys.Back || e.KeyCode==Keys.Escape || (e.KeyValue>=33 && e.KeyValue<=46) || (e.KeyValue>=112 && e.KeyValue<=123)){
                 Relay(0x100,e.KeyValue,0,0);e.Handled=true;
             }
         };
         clip.KeyPress+=(s,e)=>{if(!Char.IsControl(e.KeyChar) && e.KeyChar!=' ')Relay(0x102,e.KeyChar,0,0);e.Handled=true;};
-        clip.KeyUp+=(s,e)=>{if(e.KeyCode!=Keys.F8)Relay(0x101,e.KeyValue,0,0);};
+        clip.KeyUp+=(s,e)=>{if(e.KeyCode!=Keys.F8 && e.KeyCode!=Keys.F10)Relay(0x101,e.KeyValue,0,0);};
         clip.LostFocus+=(s,e)=>ReleaseLocal();
         Deactivate+=(s,e)=>ReleaseLocal();
     }
     void StopLocal() {
         ReleaseLocal();
         Command(new {op="stop",generation=generation});
+    }
+    void ToggleMenu() {
+        if(!ready || closing || web==null || !ContainsFocus)return;
+        web.Focus();
+        web.CoreWebView2.PostWebMessageAsJson("{\"kind\":\"gameMenu\"}");
     }
     TabZ(bool selftest) {
         test=selftest;
@@ -375,6 +381,9 @@ sealed class TabZ : Form {
         proc.BeginOutputReadLine();proc.BeginErrorReadLine();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+        if(keyData==Keys.F10 && ready){
+            ToggleMenu();return true;
+        }
         if(keyData==Keys.F2 && ready && !attached && !busy && !routes){
             RequestOpen();return true;
         }
@@ -418,10 +427,13 @@ sealed class TabZ : Form {
             if(!ready || Convert.ToInt32(msg["generation"])!=generation)return;
             if(op=="routes"){routes=(bool)msg["open"];if(routes)ReleaseLocal();Place();return;}
             if(op=="open"){RequestOpen();return;}
-            if(op=="menu"){Command(new {op=op,generation=generation});return;}
+            if(op=="menu" || op=="restart" || op=="signout" || op=="realign" || op=="reconnect"){
+                ReleaseLocal();
+                Command(new {op=op,generation=generation});return;
+            }
             if(op=="start" && (test || !Attached || !game || routes || menu))return;
             if(op=="start")autoAvailable=true;
-            if(op=="start" || op=="pause" || op=="stop" || op=="locks" || op=="reconnect" || op=="settings")
+            if(op=="start" || op=="pause" || op=="stop" || op=="locks" || op=="settings")
                 controller.StandardInput.WriteLine(System.Text.RegularExpressions.Regex.Replace(text,@"[^\u0000-\u007F]",
                     m=>"\\u"+((int)m.Value[0]).ToString("x4")));
         } catch(Exception ex){Fail("message-"+ex.GetType().Name,ex.HResult);}
@@ -456,6 +468,75 @@ sealed class TabZ : Form {
     bool TestMirror(int x,int y) {
         return TestPoint(clip,new Point((x*clip.Width+frame.Width/2)/frame.Width,(y*clip.Height+frame.Height/2)/frame.Height));
     }
+    async System.Threading.Tasks.Task<bool> TestButton(string id,bool click) {
+        if(!test || !Isolated())return false;
+        string locate="(()=>{const b=document.getElementById("+json.Serialize(id)+");"+
+            "if(!b||b.disabled)return [];const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;"+
+            "if(!r.width||!r.height||!b.contains(document.elementFromPoint(x,y)))return [];"+
+            "return [Math.round(x*devicePixelRatio),Math.round(y*devicePixelRatio)]})()";
+        for(int i=0;i<30;i++){
+            var xy=json.Deserialize<int[]>(await web.CoreWebView2.ExecuteScriptAsync(locate));
+            if(xy!=null && xy.Length==2){
+                var point=new Point(xy[0],xy[1]);
+                if(!clip.Visible || !clip.Bounds.Contains(point))return !click || TestPoint(web,point);
+            }
+            await System.Threading.Tasks.Task.Delay(40);
+        }
+        return false;
+    }
+    async System.Threading.Tasks.Task<bool> TestGameMenu(bool launcher) {
+        if(!await TestButton("menu",true)){Fail("menu-hit");return false;}
+        foreach(string action in new[]{"launcher","realign","reconnect","restart","signout"})
+            if(!await TestButton(action,false)){Fail("menu-hidden-"+action);return false;}
+        if(attached){
+            if(!await TestButton("restart",true) || !await TestButton("cancelAction",true) ||
+               !await TestButton("realign",false)){Fail("menu-confirmation");return false;}
+        }
+        if(!await TestButton(launcher?"realign":"menu",true)){Fail("menu-action");return false;}
+        string closed="document.getElementById('gameActions').hidden";
+        if(launcher)closed+=" && !!document.getElementById('notice').textContent";
+        for(int i=0;i<50;i++){
+            if(await web.CoreWebView2.ExecuteScriptAsync(closed)=="true"){
+                Stage(launcher?"menu-launcher":attached?"menu-game":"menu-welcome");
+                return true;
+            }
+            await System.Threading.Tasks.Task.Delay(40);
+        }
+        Fail("menu-dismiss");return false;
+    }
+    async System.Threading.Tasks.Task<bool> TestLocks() {
+        bool compact=await web.CoreWebView2.ExecuteScriptAsync("compact.matches")=="true";
+        if(compact && !await TestButton("compact",true))return false;
+        bool mouse=false,keys=false;
+        foreach(string id in new[]{"mouse","keys","mouse","keys"}){
+            if(!await TestButton(id,true))return false;
+            if(id=="mouse")mouse=!mouse;else keys=!keys;
+            string check="state.mouse==="+(mouse?"true":"false")+" && state.keys==="+(keys?"true":"false")+
+                         " && state.mouse===on('mouse') && state.keys===on('keys')";
+            for(int i=0;;i++){
+                if(await web.CoreWebView2.ExecuteScriptAsync(check)=="true")break;
+                if(i>=30)return false;
+                await System.Threading.Tasks.Task.Delay(40);
+            }
+        }
+        if(compact && !await TestButton("compact",true))return false;
+        return await WaitFrame(960,608);
+    }
+    async System.Threading.Tasks.Task<bool> TestRestart() {
+        if(!test || fault!="launcher" || !Isolated())return false;
+        var oldFrame=frame;
+        int oldToken=token;
+        if(!await TestButton("menu",true) || !await TestButton("restart",true) ||
+           !await TestButton("confirmAction",true))return false;
+        // Require a new capture after the old launcher detaches. An unchanged
+        // view of the old sign-in screen must not count as a successful restart.
+        for(int i=0;i<120 && (oldFrame==frame || frame==null || oldToken==token);i++)
+            await System.Threading.Tasks.Task.Delay(60);
+        if(oldFrame==frame || oldToken==token || !await WaitFrame(1024,701))return false;
+        if(!await TestButton("dismiss",true))return false;
+        await System.Threading.Tasks.Task.Delay(350);
+        return true;
+    }
     async System.Threading.Tasks.Task<bool> WaitFrame(int w,int h) {
         for(int i=0;i<100;i++) {
             if(clip.Visible && frame!=null && frame.Width==w && frame.Height==h && clock.ElapsedMilliseconds-lastFrame<500)return true;
@@ -467,6 +548,9 @@ sealed class TabZ : Form {
         if(!test || !Isolated() || !await WaitFrame(1024,701)){Fail("launcher-render");return false;}
         await System.Threading.Tasks.Task.Delay(350);
         Stage("launcher-rendered");
+        if(!await TestGameMenu(true))return false;
+        if(!await TestRestart()){Fail("launcher-restart");return false;}
+        Stage("launcher-restarted");
         foreach(int y in new[]{276,336}) {
             if(!TestMirror(310,y)){Fail("edit-hit");return false;}
             await System.Threading.Tasks.Task.Delay(160);
@@ -495,9 +579,8 @@ sealed class TabZ : Form {
             for(int i=0;i<40 && (slot.Width<960 || slot.Height<608);i++)
                 await System.Threading.Tasks.Task.Delay(50);
             if(slot.Width<960 || slot.Height<608){Fail("fixture-layout");return;}
-            var location=await web.CoreWebView2.ExecuteScriptAsync("(()=>{const r=document.getElementById('open').getBoundingClientRect();return [Math.round((r.left+r.width/2)*devicePixelRatio),Math.round((r.top+r.height/2)*devicePixelRatio)]})()");
-            int[] xy=json.Deserialize<int[]>(location);
-            if(!TestPoint(web,new Point(xy[0],xy[1]))){Fail("open-hit");return;}
+            if(!await TestGameMenu(false))return;
+            if(!await TestButton("open",true)){Fail("open-hit");return;}
             for(int i=0;i<45 && !busy && !attached;i++)await System.Threading.Tasks.Task.Delay(50);
             if(!busy && !attached){
                 Fail("open-click");return;
@@ -508,6 +591,15 @@ sealed class TabZ : Form {
                 Stage("input-verified");
                 Stage("verified");Environment.ExitCode=0;Close();return;
             }
+            // Replay the title → character → map transition with a separate
+            // hub window present. These buttons belong to the test fixture.
+            if(!await WaitFrame(1024,701) || !TestMirror(118,32)){Fail("title-hit");return;}
+            for(int i=0;i<70 && (frame==null || frame.Width!=1024 ||
+                    frame.GetPixel(78,32).ToArgb()!=Color.SkyBlue.ToArgb());i++)
+                await System.Threading.Tasks.Task.Delay(45);
+            if(frame==null || frame.Width!=1024 || frame.GetPixel(78,32).ToArgb()!=Color.SkyBlue.ToArgb() ||
+                !TestMirror(118,32)){Fail("slot-hit");return;}
+            Stage("picker-verified");
             bool rendered=false;
             for(int i=0;i<110;i++){
                 if(frame!=null && game && frame.Width==960 && frame.Height==608 && clip.Visible &&
@@ -516,6 +608,10 @@ sealed class TabZ : Form {
             }
             if(!rendered){Fail("fixture-render");return;}
             Stage("fixture");
+            if(!await TestGameMenu(false))return;
+            if(!await TestLocks()){Fail("input-locks");return;}
+            Stage("locks-verified");
+            await System.Threading.Tasks.Task.Delay(120);
             if(!TestPoint(clip,new Point(30,30))){Fail("panel-hit");return;}
             for(int i=0;i<45 && frame.GetPixel(30,30).ToArgb()!=Color.SteelBlue.ToArgb();i++)
                 await System.Threading.Tasks.Task.Delay(60);
@@ -581,6 +677,17 @@ sealed class TabZ : Form {
                 var panel=new Panel {Text="Pokemon Z",BackColor=Color.SeaGreen,Size=new Size(960,608),Location=new Point(26,68)};
                 panel.MouseUp+=(s,e)=>{panel.BackColor=Color.SteelBlue;};
                 fixture.Controls.Add(panel);
+                var choose=new Button {Text="Click To Start",FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false,
+                    BackColor=Color.White,Location=new Point(62,14),Size=new Size(150,36)};
+                choose.Click+=(s,e)=>{
+                    if(choose.Text=="Click To Start"){choose.Text="Slot 1";choose.BackColor=Color.SkyBlue;}
+                    else choose.Visible=false;
+                };
+                fixture.Controls.Add(choose);
+                // A separate BYOND hub can remain open above the embedded game.
+                var hub=new Form {Text="BYOND",ShowInTaskbar=false,ClientSize=new Size(922,482)};
+                fixture.Shown+=(s,e)=>hub.Show();
+                fixture.FormClosed+=(s,e)=>hub.Dispose();
                 var limit=new Timer {Interval=30000};
                 limit.Tick+=(s,e)=>fixture.Close();limit.Start();
                 Application.Run(fixture);

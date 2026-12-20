@@ -161,8 +161,9 @@ def check(root, env, fault="", shell=None):
           f'{result["elapsed_ms"]} ms · exit {result["exit"]} · {result["stages"][-1:]}', flush=True)
     if (result["exit"] or result["timeout"] or result["remaining"] or not result["profile_removed"]
             or "isolated" not in result["stages"] or "input-verified" not in result["stages"]
-            or "open-clicked" not in result["stages"]
-            or (fault=="launcher" and not {"launcher-rendered","edits-verified","options-opened","options-closed"}<=set(result["stages"]))
+            or not {"menu-welcome","open-clicked"}<=set(result["stages"])
+            or (not fault and not {"menu-game","picker-verified","locks-verified"}<=set(result["stages"]))
+            or (fault=="launcher" and not {"launcher-rendered","menu-launcher","launcher-restarted","edits-verified","options-opened","options-closed"}<=set(result["stages"]))
             or "verified" not in result["stages"]
             or not result["runtime"] or (not fault and result["outcomes"])):
         raise RuntimeError(f"WebView2 trial failed. See %LOCALAPPDATA%\\TabZ\\Diagnostics\\{result['run']}.json")

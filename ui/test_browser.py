@@ -86,6 +86,41 @@ class Bridge(unittest.TestCase):
         self.c.command(cmd)
         self.assertEqual(self.c.port.open.call_count,2)
 
+    def test_game_actions_quiesce_trainer_and_invalidate_old_observer(self):
+        for op,method in (("restart","restart"),("reconnect","manual_reconnect"),
+                          ("signout","signout"),("menu","toggle_menu"),("realign","realign")):
+            with self.subTest(action=op):
+                client=dashboard.Controller(5,Mock())
+                client.port=MagicMock()
+                client.run=run=Mock()
+                client.reader=old=Mock()
+                client.frame=self.live
+                client.auto=client.ticket="pending"
+                client.mouse=client.keys=True
+                def invoke(*args):
+                    run.close.assert_called_once()
+                    self.assertIsNone(client.reader)
+                    self.assertIsNone(client.frame)
+                    self.assertFalse(client.auto or client.ticket or client.keys or client.mouse)
+                    return "Done"
+                action=getattr(client.port,method)
+                action.side_effect=invoke
+                client.command(dict(op=op,generation=-1))
+                action.assert_not_called()
+                client.command(dict(op=op,generation=0))
+                action.assert_called_once()
+                client.send.assert_any_call("notice",text="Done")
+                old.stdin.write.assert_not_called()
+
+    def test_startup_warning_distinguishes_renderer_from_blank_background(self):
+        import game_port as g
+        view=g.Surface.__new__(g.Surface)
+        view.shape=700,550
+        view.page=bytearray([0])*g.HEADER+bytearray([240,240,240,0])*(700*550)
+        self.assertTrue(view.blank_startup())
+        view.page[g.HEADER:g.HEADER+700*400]=bytes(700*400)
+        self.assertFalse(view.blank_startup())
+
     def test_stale_input_never_relayed_to_port(self):
         self.c.port=MagicMock()
         cmd=dict(op="input",event=0x201,generation=self.c.generation-1)
