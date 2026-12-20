@@ -1,8 +1,4 @@
-"""Run with the supplied bot/python/python.exe. No real input is sent.
-
-Use a fresh, non-input Win32 desktop for real hook installation. Invoke the
-filters with synthetic events and replace the host's post function with a spy.
-"""
+"""Run only through the verified Windows input sandbox. No physical input."""
 import ctypes as C
 from ctypes import wintypes as W
 import os
@@ -13,7 +9,6 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
-import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(next(Path(__file__).resolve().parents[1].glob(
@@ -26,11 +21,9 @@ from tabs_host import p
 class InputTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        current = p.decl(p.user, "GetThreadDesktop", W.HANDLE, W.DWORD)
-        cls.original = current(p.kern.GetCurrentThreadId())
-        name = "TabZFixture_" + uuid.uuid4().hex
-        cls.desktop = p.need(p.desk_new(name, None, None, 0, 0x000F00FF, None), "CreateDesktop")
-        p.need(p.desk_set(cls.desktop), "SetThreadDesktop")
+        import isolation
+        isolation.verify()
+        cls.desktop=isolation.getdesk(isolation.threadid())
         create = p.decl(p.user, "CreateWindowExW", W.HWND, W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD,
                         C.c_int, C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU, W.HINSTANCE, C.c_void_p)
         def window(parent, style):
@@ -45,11 +38,9 @@ class InputTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         destroy = p.decl(p.user, "DestroyWindow", W.BOOL, W.HWND)
-        close = p.decl(p.user, "CloseDesktop", W.BOOL, W.HANDLE)
         for window in (cls.other, cls.form):
             p.need(destroy(window), "DestroyWindow")
-        p.need(p.desk_set(cls.original), "Restore desktop")
-        p.need(close(cls.desktop), "CloseDesktop")
+
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -62,47 +53,30 @@ class InputTest(unittest.TestCase):
         self.host = host.Host(None, None, (self.form, self.game))
         self.dashboard = self.host.dashboard
         self.addCleanup(self.dashboard.shared.close)
-        self.front = self.enterContext(patch.object(guard, "_foreground", return_value=self.form))
-        self.mouse = self.enterContext(patch.object(guard, "_at", return_value=self.board))
-        self.enterContext(patch.object(guard, "_key_state", return_value=0))
-
-    def key(self, vk=0x26, message=0x100):
-        data = W.DWORD(vk)
-        return self.guard._keyboard(message, C.addressof(data))
-
-    def click(self, message=0x201):
-        data = W.POINT(20, 10)
-        return self.guard._mouse(message, C.addressof(data))
 
     def test_independent_locks_and_relay(self):
         for mouse, keyboard in [(True, False), (False, True), (True, True), (False, False)]:
             with self.subTest(mouse=mouse, keyboard=keyboard):
                 self.guard.set_locked(mouse, keyboard)
-                for message in (0x201, 0x202, 0x204, 0x205, 0x20A):
-                    self.assertEqual(bool(self.click(message)), mouse)
-                self.assertEqual(bool(self.key()), keyboard)
-                self.assertEqual(bool(self.key(message=0x101)), keyboard)
+                self.assertEqual(self.guard.accept(False),not mouse)
+                self.assertEqual(self.guard.accept(True),not keyboard)
                 for name in host.MANUAL_ACTIONS:
                     self.assertEqual(self.dashboard.blocked(name), keyboard if name == "manual_move" else mouse)
 
-    def test_other_apps_and_shortcuts(self):
-        self.guard.set_locked(True, True)
-        self.assertFalse(self.key(0x5B))
-        self.assertFalse(self.key(0x09, 0x104))  # Alt+Tab
-        self.assertFalse(self.click(0x200))  # pointer travel
-        self.mouse.return_value = self.toolbar
-        self.assertFalse(self.click())
-        self.front.return_value = self.mouse.return_value = self.other
-        self.assertFalse(self.click())
-        self.assertFalse(self.key())
-        self.assertIsNone(self.dashboard.state()[1])
+    def test_stop_rejects_both_devices(self):
+        self.guard._release()
+        self.guard.set_locked(False,False)
+        self.assertFalse(self.guard.accept(True))
+        self.assertFalse(self.guard.accept(False))
 
-    def test_toggle_during_key_repeat(self):
-        self.guard.set_locked(False, True)
-        self.assertTrue(self.key())
-        self.guard.set_locked(False, False)
-        self.assertFalse(self.key())
-        self.assertFalse(self.key(message=0x101))
+    def test_no_global_control_apis(self):
+        root=Path(__file__).resolve().parent
+        for file in ("input_guard.py","game_port.py","isolation.py","TabZ.cs","dashboard.py","session.py"):
+            source=(root/file).read_text(encoding="utf8")
+            for forbidden in ("SetWindowsHookEx","SwitchDesktop","SetForegroundWindow","SetCursorPos",
+                              "SendInput","BlockInput","GetAsyncKeyState","AttachThreadInput","RegisterHotKey",
+                              "keybd_event","mouse_event","SetParent("):
+                self.assertNotIn(forbidden,source,file)
 
     def test_host_relay(self):
         class Relay:
@@ -126,25 +100,16 @@ class InputTest(unittest.TestCase):
                 self.assertEqual(click.called, not mouse)
                 self.assertEqual(move.called, not keyboard)
 
-    def test_no_filters_when_background_or_unlocked(self):
-        hooks={}
-        callbacks=[(guard._KEYBOARD,13,None),(guard._MOUSE,14,None)]
-        with patch.object(guard,"_install",side_effect=[1001,1002]) as install, \
-                patch.object(guard,"_remove") as remove:
-            self.guard._refresh_hooks(hooks,callbacks)
-            install.assert_not_called()
-            self.guard.set_locked(True,True)
-            self.guard._refresh_hooks(hooks,callbacks)
-            self.assertEqual(len(hooks),2)
-            self.front.return_value=self.other
-            self.guard._refresh_hooks(hooks,callbacks)
-            self.assertFalse(hooks)
-            self.assertEqual(remove.call_count,2)
-            self.assertFalse(self.key())
-            self.assertFalse(self.key(0x77))
-            self.assertFalse(self.click())
-            self.mouse.assert_not_called()
-            self.assertFalse(self.takeover.is_set())
+    def test_isolation_failure_blocks_open(self):
+        import isolation
+        import game_port
+        with patch.object(isolation,"active_name",return_value=os.environ["TABZ_SANDBOX"]), \
+                patch.object(game_port,"create") as create:
+            with self.assertRaises(RuntimeError):
+                game_port.Game("unreachable.exe")
+            create.assert_not_called()
+        with patch.dict(os.environ,TABZ_SANDBOX="Default"):
+            with self.assertRaises(RuntimeError):self.guard.start()
 
     def test_background_post_preserves_capture_and_focus(self):
         self.host.input_priority.observe()
@@ -170,7 +135,7 @@ class InputTest(unittest.TestCase):
         self.assertEqual(current(),self.other)
         self.host.input_priority.observe()
         with patch.object(self.host,"external_capture",return_value=False):
-            for code in (0x100,0x101,0x201,0x202):
+            for code in (0x100,0x101,0x201,0x202)*250:
                 self.assertTrue(self.host.post(self.board,code,0,0))
                 message=W.MSG()
                 self.assertTrue(peek(C.byref(message),self.board,code,code,1))
@@ -182,7 +147,7 @@ class InputTest(unittest.TestCase):
         def held(tid,info):
             info._obj.capture=self.other
             return True
-        with patch.object(host.mine,"GetForegroundWindow",return_value=self.other), \
+        with patch.dict(os.environ,TABZ_SANDBOX=""), patch.object(host.mine,"GetForegroundWindow",return_value=self.other), \
                 patch.object(host.mine,"GetGUIThreadInfo",side_effect=held), \
                 patch.object(host.p,"post") as send:
             self.assertTrue(self.host.external_capture())
@@ -210,10 +175,9 @@ class InputTest(unittest.TestCase):
     def test_priority(self):
         self.guard.set_locked(True, False)
         self.host.input_priority.observe()
-        self.assertTrue(self.click())
-        self.assertFalse(self.click(0x200))
+        self.assertFalse(self.guard.accept(False))
         self.host.check_manual_input()
-        self.assertFalse(self.key())
+        self.assertTrue(self.guard.accept(True))
         with self.assertRaises(host.ManualIntervention):
             self.host.check_manual_input()
 
@@ -241,22 +205,14 @@ class InputTest(unittest.TestCase):
                 self.host.op_hover(5, 5)
             self.assertEqual(sent, [0x100, 0x101])
 
-    def test_private_message_thread_and_f8(self):
-        class PrivateGuard(guard.InputGuard):
-            def _run(own):
-                p.need(p.desk_set(self.desktop), "private guard desktop")
-                super()._run()
-        private = PrivateGuard(self.form, self.game, self.takeover.set)
-        self.addCleanup(private.close)
-        private.set_locked(True, True)
-        private.start()
-        self.assertTrue(private._runner.is_alive())
-        f8 = W.DWORD(0x77)
-        self.assertTrue(private._keyboard(0x100, C.addressof(f8)))
-        self.assertTrue(self.takeover.wait(1))
-        self.assertEqual(private._mask, guard._STOP)
-        private.close()
-        self.assertFalse(private._runner.is_alive())
+    def test_loss_of_isolation_revokes_guard(self):
+        self.guard.set_locked(True,True)
+        self.guard.start()
+        self.assertTrue(self.guard._runner.is_alive())
+        with patch.object(guard,"verify",side_effect=RuntimeError("closed")):
+            self.assertTrue(self.takeover.wait(1))
+        self.assertEqual(self.guard._mask,guard._STOP)
+        self.assertFalse(self.guard.accept(False))
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 """Browser bridge tests use synthetic frames only."""
 import io
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, MagicMock
 import dashboard
-import input_guard as guard
+
 
 
 class Bridge(unittest.TestCase):
@@ -68,17 +68,14 @@ class Bridge(unittest.TestCase):
             create.return_value.start.assert_called_once_with(
                 ['--mode','level','--one-fight','--area','meadow'],False,False)
 
-    def test_docked_focus_excludes_browser_controls(self):
-        def ancestor(h,mode):
-            if mode==2:
-                return 10
-            return {20:10,30:20,40:10}.get(h)
-        def focus(tid,info):
-            info._obj.focus=self.focus
-            return True
-        with patch.object(guard,'_foreground',return_value=10), patch.object(guard,'_gui',side_effect=focus), \
-             patch.object(guard,'_ancestor',side_effect=ancestor):
-            self.focus=30
-            self.assertTrue(guard._game_focused(20,30))
-            self.focus=40
-            self.assertFalse(guard._game_focused(20,30))
+    def test_stale_input_never_relayed_to_port(self):
+        self.c.port=MagicMock()
+        cmd=dict(op="input",event=0x201,generation=self.c.generation-1)
+        self.c.command(cmd)
+        self.c.port.input.assert_not_called()
+        cmd["generation"]=self.c.generation
+        self.c.command(cmd)
+        self.c.port.input.assert_called_once_with(cmd,None)
+        self.c.command(dict(op="suspend"))
+        self.c.command(cmd)
+        self.c.port.input.assert_called_once()

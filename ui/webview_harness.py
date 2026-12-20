@@ -98,7 +98,8 @@ def trial(root, env, fault="", timeout=35, shell=None):
     begin=time.monotonic()
     try:
         with tempfile.TemporaryFile() as errors:
-            p=subprocess.Popen([shell or root/"ui/host/TabZ.exe","--self-test","--contained"],
+            p=subprocess.Popen([sys.executable,"-B","-s",Path(__file__).with_name("isolation.py"),
+                    "webview",shell or root/"ui/host/TabZ.exe"],
                 stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=errors,env=childenv,
                 cwd=root,creationflags=subprocess.CREATE_NO_WINDOW)
             try:
@@ -139,7 +140,7 @@ def trial(root, env, fault="", timeout=35, shell=None):
                     time.sleep(.1)
     source=logdir/(run+".jsonl")
     events=[json.loads(s) for s in source.read_text(encoding="utf8").splitlines()] if source.exists() else []
-    report=dict(run=run,utc=started.isoformat(),host_pid=p.pid,trial=fault or "cold",
+    report=dict(run=run,utc=started.isoformat(),host_pid=events[0]["host_pid"] if events else None,trial=fault or "cold",
                 elapsed_ms=round((time.monotonic()-begin)*1000),exit=p.returncode,timeout=expired,
                 remaining=orphaned,profile_removed=not profile.exists(),stderr=stderr,
                 stages=[r["stage"] for r in events if r.get("event")=="stage"],
@@ -159,7 +160,8 @@ def check(root, env, fault="", shell=None):
     print(f'WebView2 {result["trial"]} {result["run"][:10]} · {result["runtime"]} · '
           f'{result["elapsed_ms"]} ms · exit {result["exit"]} · {result["stages"][-1:]}', flush=True)
     if (result["exit"] or result["timeout"] or result["remaining"] or not result["profile_removed"]
-            or "isolated" not in result["stages"] or "verified" not in result["stages"]
+            or "isolated" not in result["stages"] or "input-verified" not in result["stages"]
+            or "verified" not in result["stages"]
             or not result["runtime"] or (not fault and result["outcomes"])):
         raise RuntimeError(f"WebView2 trial failed. See %LOCALAPPDATA%\\TabZ\\Diagnostics\\{result['run']}.json")
     return result

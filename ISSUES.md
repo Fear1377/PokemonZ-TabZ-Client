@@ -4,17 +4,17 @@ A fix needs verification and ten later [update logs](CHANGELOG.md) without a rep
 
 | Issue | Status | Latest report | Latest fix | Updates without a repeat |
 | --- | --- | --- | --- | ---: |
-| Prevent TabZ from interrupting input and focus in other applications | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 0/10 |
-| WebView2 reports breakpoint exception 0x80000003 and prompts for termination | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 0/10 |
-| Identify controlled units and partners across switches in both modes | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 0/10 |
-| Share source-backed move rules and persist observed indicators across users of each move | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 0/10 |
-| Recognize and select opponents | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 0/10 |
-| Navigate around trees and other obstacles | Watching | 0.1.0-beta.2 | 0.1.0-beta.2 | 2/10 |
-| Recognize and use the healer | Needs verification | 0.1.0-beta.1 | 0.1.0-beta.1 | 3/10 |
-| Recover the map after a blank screen or failed handshake | Needs verification | 0.1.0-beta.2 | 0.1.0-beta.2 | 2/10 |
-| Keep the game large and the activity panel small | Watching | 0.1.0-beta.1 | 0.1.0-beta.1 | 3/10 |
-| Recover when turn processing stalls at zero | Needs verification | 0.1.0-beta.2 | 0.1.0-beta.2 | 2/10 |
-| Play and train in a single window | Needs verification | 0.1.0-beta.3 | 0.1.0-beta.3 | 1/10 |
+| Prevent TabZ from interrupting input and focus in other applications | Needs verification | 0.1.0-beta.5 | 0.1.0-beta.5 | 0/10 |
+| WebView2 reports breakpoint exception 0x80000003 and prompts for termination | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 1/10 |
+| Identify controlled units and partners across switches in both modes | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 1/10 |
+| Share source-backed move rules and persist observed indicators across users of each move | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 1/10 |
+| Recognize and select opponents | Needs verification | 0.1.0-beta.4 | 0.1.0-beta.4 | 1/10 |
+| Navigate around trees and other obstacles | Watching | 0.1.0-beta.2 | 0.1.0-beta.2 | 3/10 |
+| Recognize and use the healer | Needs verification | 0.1.0-beta.1 | 0.1.0-beta.1 | 4/10 |
+| Recover the map after a blank screen or failed handshake | Needs verification | 0.1.0-beta.2 | 0.1.0-beta.2 | 3/10 |
+| Keep the game large and the activity panel small | Watching | 0.1.0-beta.1 | 0.1.0-beta.1 | 4/10 |
+| Recover when turn processing stalls at zero | Needs verification | 0.1.0-beta.2 | 0.1.0-beta.2 | 3/10 |
+| Play and train in a single window | Needs verification | 0.1.0-beta.3 | 0.1.0-beta.3 | 2/10 |
 
 ## Verification evidence
 

@@ -38,6 +38,11 @@
       "version": "0.1.0-beta.4",
       "reported": ["targeting", "unit-control", "move-catalog", "webview-breakpoint", "background-input"],
       "fixed": ["targeting", "unit-control", "move-catalog", "webview-breakpoint", "background-input"]
+    },
+    {
+      "version": "0.1.0-beta.5",
+      "reported": ["background-input"],
+      "fixed": ["background-input"]
     }
   ],
   "pending_reports": []

@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.0-beta.5
+
+- The native launcher, game, observer and trainer run on a private Windows desktop. The dashboard shows a copy of the game window. If isolation fails, the launcher stops.
+- Removed global keyboard and mouse hooks in every lock configuration. Each lock filters only deliberate input from the game view. F8 stops training when TabZ is active.
+- Closing TabZ ends its sandbox session. A second launch leaves the current window alone. Recovery controls stay inside the dashboard.
+- Open start-dashboard.cmd from this build. Older standalone launchers run outside the input sandbox. Clipboard transfers are disabled for the game.
+- Tested the launcher with an empty profile and dummy input. Live gameplay and concurrent use with other applications are still under observation.
+
 ## 0.1.0-beta.4
 
 - Background training leaves desktop focus with you. The default settings install no input hooks. Each optional lock runs only while TabZ is active. Bring TabZ forward to use F8.

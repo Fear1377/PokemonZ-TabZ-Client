@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Text;
 using System.IO;
+using System.IO.MemoryMappedFiles;
+using System.Drawing.Imaging;
 using System.Drawing;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -11,35 +13,12 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 
 sealed class TabZ : Form {
-    protected override bool ShowWithoutActivation {get{return test;}}
+    protected override bool ShowWithoutActivation {get{return true;}}
     sealed class TestWindow : Form {
         protected override bool ShowWithoutActivation {get{return true;}}
     }
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Box rect);
-    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Box rect);
-    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int mode);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern bool FlashWindow(IntPtr h,bool invert);
-    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int mode);
-    [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr h, IntPtr parent);
-    [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetLong(IntPtr h, int index);
-    [DllImport("user32.dll",EntryPoint="SetWindowLongW")] static extern int SetLong(IntPtr h,int index,int bits);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,int flags);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int id,IntPtr w,IntPtr l);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
-    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Visit visit,IntPtr data);
-    delegate bool Visit(IntPtr h,IntPtr data);
-    struct Box {
-        public int x,y,r,b;
-        public int Width {get{return r-x;}}
-        public int Height {get{return b-y;}}
-    }
     static readonly IntPtr Zero=IntPtr.Zero;
     static readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\.."));
     static readonly string install=Path.Combine(root,@"review\PokemonZ-Tabs-2.6.1\PokemonZ-Tabs-2.6.1");
@@ -57,28 +36,113 @@ sealed class TabZ : Form {
     string stage="created",runtime="";
     int generation,controllerPid;
     bool failed,booted,recovering,recoveryQueued,autoAvailable=true;
-    readonly Panel clip=new Panel();
+    sealed class GamePanel : Control {
+        public GamePanel() {
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Selectable,true);
+            TabStop=true;
+        }
+        protected override bool IsInputKey(Keys key) {
+            return (key & (Keys.Alt|Keys.Control))==Keys.None || base.IsInputKey(key);
+        }
+    }
+    readonly GamePanel clip=new GamePanel();
     readonly JavaScriptSerializer json=new JavaScriptSerializer();
-    readonly Timer timer=new Timer {Interval=200};
+    readonly Timer timer=new Timer {Interval=65};
     readonly bool test;
     Process controller;
-    int launcherPid, style, ext;
-    IntPtr form,game;
-    Box saved;
-    bool maximized, menu, routes, ready, closing, testing;
+    bool attached,game,menu,routes,ready,closing,testing,busy;
     Rectangle slot;
-    string previous="";
-    int launchWait;
     string problem="";
-    static string Caption(IntPtr h) {
-        var b=new StringBuilder(100); GetWindowText(h,b,b.Capacity); return b.ToString();
+    string channel="TabZView_"+Guid.NewGuid().ToString("N");
+    MemoryMappedFile mapping;
+    MemoryMappedViewAccessor pixels;
+    Bitmap frame;
+    byte[] buffer;
+    int sequence,token;
+    long lastFrame;
+    bool Attached {get{return attached;}}
+    void UpdateFrame() {
+        if(!Attached || pixels==null || routes || WindowState==FormWindowState.Minimized)return;
+        int seq=pixels.ReadInt32(0);
+        if(seq==sequence) {
+            if(clock.ElapsedMilliseconds-lastFrame>2500 && clip.Visible){
+                clip.BackColor=Color.FromArgb(13,20,29);clip.Invalidate();
+            }
+            return;
+        }
+        if(seq==0 || (seq&1)!=0)return;
+        int width=pixels.ReadInt32(4),height=pixels.ReadInt32(8),key=pixels.ReadInt32(12);
+        if(width<1 || height<1 || width>1920 || height>1200)return;
+        int length=width*height*4;
+        if(buffer==null || buffer.Length!=length)buffer=new byte[length];
+        pixels.ReadArray(32,buffer,0,length);
+        System.Threading.Thread.MemoryBarrier();
+        if(pixels.ReadInt32(0)!=seq)return;
+        if(frame==null || frame.Width!=width || frame.Height!=height){
+            if(frame!=null)frame.Dispose();
+            frame=new Bitmap(width,height,PixelFormat.Format32bppRgb);
+        }
+        var data=frame.LockBits(new Rectangle(0,0,width,height),ImageLockMode.WriteOnly,PixelFormat.Format32bppRgb);
+        try{Marshal.Copy(buffer,0,data.Scan0,length);}finally{frame.UnlockBits(data);}
+        token=key;sequence=seq;lastFrame=clock.ElapsedMilliseconds;
+        Place();clip.Invalidate();
     }
-    static int Pid(IntPtr h) {int pid;GetWindowThreadProcessId(h,out pid);return pid;}
-    static string Binary(int pid) {
-        try {using(var proc=Process.GetProcessById(pid)) return proc.MainModule.FileName;}
-        catch{return "";}
+    void Place(){
+        if(!Attached || frame==null || routes || slot.Width<50 || slot.Height<50){clip.Visible=false;return;}
+        double scale=Math.Min(1,Math.Min(slot.Width/(double)frame.Width,slot.Height/(double)frame.Height));
+        int w=Math.Max(1,(int)(frame.Width*scale)),h=Math.Max(1,(int)(frame.Height*scale));
+        var rect=new Rectangle(slot.X+(slot.Width-w)/2,slot.Y+(slot.Height-h)/2,w,h);
+        if(clip.Bounds!=rect)clip.Bounds=rect;
+        if(!clip.Visible){clip.Visible=true;clip.BringToFront();}
     }
-    bool Attached {get{return form!=Zero && IsWindow(form) && Pid(form)==launcherPid && GetAncestor(form,1)==clip.Handle;}}
+    void Command(object value) {
+        if(controller!=null && !closing)try {controller.StandardInput.WriteLine(json.Serialize(value));}
+        catch(Exception){Fail("pipe-closed");}
+    }
+    void ReleaseLocal(){
+        if(ready && attached)Command(new {op="input",generation=generation,@event="release"});
+    }
+    void Relay(int code,int key,int x,int y) {
+        if(!ready || routes || !attached || !clip.Visible || frame==null || test ||
+           GetForegroundWindow()!=Handle || (code<0x200 && !clip.Focused))return;
+        if(clock.ElapsedMilliseconds-lastFrame>1100){ReleaseLocal();return;}
+        int px=x<0?-1:x*frame.Width/clip.Width,py=y<0?-1:y*frame.Height/clip.Height;
+        Command(new {op="input",generation=generation,@event=code,token=token,key=key,x=px,y=py});
+    }
+    void BindPanel() {
+        clip.Paint+=(s,e)=>{
+            if(frame!=null && clock.ElapsedMilliseconds-lastFrame<2500)
+                e.Graphics.DrawImage(frame,clip.ClientRectangle);
+            else TextRenderer.DrawText(e.Graphics,"Waiting for a fresh sandbox view",Font,clip.ClientRectangle,Color.White);
+        };
+        clip.MouseDown+=(s,e)=>{
+            if(GetForegroundWindow()!=Handle)return;
+            clip.Focus();
+            if(e.Button==MouseButtons.Left || e.Button==MouseButtons.Right)
+                Relay(e.Button==MouseButtons.Left?0x201:0x204,0,e.X,e.Y);
+        };
+        clip.MouseUp+=(s,e)=>{
+            if(e.Button==MouseButtons.Left || e.Button==MouseButtons.Right)
+                Relay(e.Button==MouseButtons.Left?0x202:0x205,0,e.X,e.Y);
+        };
+        clip.MouseMove+=(s,e)=>{if(e.Button!=MouseButtons.None)Relay(0x200,0,e.X,e.Y);};
+        clip.MouseWheel+=(s,e)=>Relay(0x20a,e.Delta,e.X,e.Y);
+        clip.KeyDown+=(s,e)=>{
+            if(e.KeyCode==Keys.F8){StopLocal();e.SuppressKeyPress=true;return;}
+            if(e.Alt || e.Control || e.KeyCode==Keys.LWin || e.KeyCode==Keys.RWin)return;
+            if(e.KeyCode==Keys.Space || e.KeyCode==Keys.Enter || e.KeyCode==Keys.Tab || e.KeyCode==Keys.Back || e.KeyCode==Keys.Escape || (e.KeyValue>=33 && e.KeyValue<=46) || (e.KeyValue>=112 && e.KeyValue<=123)){
+                Relay(0x100,e.KeyValue,0,0);e.Handled=true;
+            }
+        };
+        clip.KeyPress+=(s,e)=>{if(!Char.IsControl(e.KeyChar) && e.KeyChar!=' ')Relay(0x102,e.KeyChar,0,0);e.Handled=true;};
+        clip.KeyUp+=(s,e)=>{if(e.KeyCode!=Keys.F8)Relay(0x101,e.KeyValue,0,0);};
+        clip.LostFocus+=(s,e)=>ReleaseLocal();
+        Deactivate+=(s,e)=>ReleaseLocal();
+    }
+    void StopLocal() {
+        ReleaseLocal();
+        Command(new {op="stop",generation=generation});
+    }
     TabZ(bool selftest) {
         test=selftest;
         Guid id;
@@ -92,12 +156,12 @@ sealed class TabZ : Form {
         var area=Screen.PrimaryScreen.WorkingArea;
         ClientSize=new Size(Math.Min(area.Width-18,1364),Math.Min(area.Height-48,850));
         MinimumSize=new Size(Math.Min(area.Width,1000),Math.Min(area.Height,736));
-        if (area.Width<1370 || area.Height<898) WindowState=FormWindowState.Maximized;
+        BindPanel();
         if(test){ShowInTaskbar=false;Opacity=0;}
         clip.BackColor=BackColor;
         clip.Visible=false;
         Controls.Add(clip);
-        timer.Tick+=(s,e)=>{try{Sync();}catch(Exception ex){problem=ex.Message;SendDock();}};
+        timer.Tick+=(s,e)=>{try{UpdateFrame();}catch(Exception){Fail("view-error");}};
         Shown+=Init;
         FormClosing+=OnClosing;
     }
@@ -148,7 +212,7 @@ sealed class TabZ : Form {
     async void BeginView(bool recovery,bool reload) {
         int ticket=++generation;
         ready=booted=false;recovering=recovery;
-        previous="";routes=false;
+        routes=false;
         timer.Stop();limit.Stop();
         limit.Interval=test && fault=="init-hang"?750:18000;limit.Start();
         try {
@@ -247,42 +311,38 @@ sealed class TabZ : Form {
         Suspend();
         TraceEvent("failed",reason,code);
         Later(()=>{
-            Detach();
-            bool detached=!Attached;
-            form=game=Zero;clip.Visible=false;
+            clip.Visible=false;
             DisposeView();
             if(test){
-                TraceEvent(detached?"manual-control":"detach-failed");
+                TraceEvent("manual-control");
                 Console.Error.WriteLine("TabZ: "+reason);
                 Environment.ExitCode=1;Close();return;
             }
-            if(GetForegroundWindow()!=Handle){
-                Text=title+"  |  Training stopped";
-                FlashWindow(Handle,true);
-                EventHandler retry=null;
-                retry=(s,e)=>{Activated-=retry;Text=title;Later(ShowRecovery);};
-                Activated+=retry;
-                return;
-            }
-            ShowRecovery();
-        });
-    }
-    void ShowRecovery(){
-            if(closing || !failed)return;
-            var choice=MessageBox.Show(this,
-                "TabZ stopped training and returned control to you. The game was left open.\n\n"+
-                "Retry the dashboard or cancel to close TabZ.\n\nDiagnostics: "+diagnostics,
-                "TabZ dashboard unavailable",MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning);
-            if(choice==DialogResult.Retry){
+            Text=title+"  |  Training stopped";
+            var retry=new Button {Text="Training stopped. Retry dashboard",AutoSize=true,
+                BackColor=Color.FromArgb(31,56,76),ForeColor=Color.White,Padding=new Padding(14)};
+            Controls.Add(retry);
+            retry.Location=new Point((ClientSize.Width-retry.Width)/2,(ClientSize.Height-retry.Height)/2);
+            retry.Click+=(s,e)=>{
+                if(closing || !failed)return;
+                Controls.Remove(retry);retry.Dispose();Text=title;
                 failed=recoveryQueued=false;autoAvailable=true;
                 if(controller!=null && controller.HasExited){controller.Dispose();controller=null;}
                 BeginView(true,false);
-            } else {Environment.ExitCode=1;Close();}
+            };
+        });
     }
     void Backend() {
         var python=Environment.GetEnvironmentVariable("TABZ_PYTHON");
         if(String.IsNullOrEmpty(python)) python="python.exe";
-        var p=new ProcessStartInfo(python,"-B -s -u ui/dashboard.py --shell="+Handle.ToInt64()+(test?" --fixture":"")){
+        if(pixels!=null)pixels.Dispose();
+        if(mapping!=null)mapping.Dispose();
+        channel="TabZView_"+Guid.NewGuid().ToString("N");
+        mapping=MemoryMappedFile.CreateNew("Local\\"+channel,32+1920*1200*4);
+        pixels=mapping.CreateViewAccessor(0,0,MemoryMappedFileAccess.Read);
+        attached=game=menu=busy=false;sequence=token=0;
+        string args="-B -s -u ui/isolation.py dashboard "+channel+(test?" --fixture \""+Application.ExecutablePath+"\"":"");
+        var p=new ProcessStartInfo(python,args){
             WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
@@ -294,6 +354,12 @@ sealed class TabZ : Form {
                 if(proc!=controller || failed || !booted || recoveryQueued)return;
                 try {
                     var row=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(e.Data);
+                    if((string)row["kind"]=="dock"){
+                        attached=(bool)row["attached"];game=(bool)row["game"];menu=(bool)row["menu"];
+                        busy=(bool)row["busy"];problem=(string)row["issue"];
+                        if(!attached){clip.Visible=false;if(frame!=null){frame.Dispose();frame=null;}}
+                        SendDock();return;
+                    }
                     if((string)row["kind"]=="config"){
                         if(Convert.ToInt32(row["generation"])!=generation)return;
                         Stage("controller");
@@ -309,8 +375,7 @@ sealed class TabZ : Form {
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
         if(keyData==Keys.F8 && controller!=null) {
-            try{controller.StandardInput.WriteLine(json.Serialize(new {op="stop",generation=generation}));}
-            catch(Exception){Fail("stop-failed");}
+            StopLocal();
             return true;
         }
         return base.ProcessCmdKey(ref msg,keyData);
@@ -342,10 +407,9 @@ sealed class TabZ : Form {
                 Place();return;
             }
             if(!ready || Convert.ToInt32(msg["generation"])!=generation)return;
-            if(op=="routes"){routes=(bool)msg["open"];Place();return;}
-            if(op=="menu"){menu=!menu;Place();SendDock();return;}
-            if(op=="open"){if(!test)Open();return;}
-            if(op=="start" && (test || !Attached || game==Zero || routes || menu))return;
+            if(op=="routes"){routes=(bool)msg["open"];if(routes)ReleaseLocal();Place();return;}
+            if(op=="open" || op=="menu"){if(!test)Command(new {op=op,generation=generation});return;}
+            if(op=="start" && (test || !Attached || !game || routes || menu))return;
             if(op=="start")autoAvailable=true;
             if(op=="start" || op=="pause" || op=="stop" || op=="locks" || op=="reconnect" || op=="settings")
                 controller.StandardInput.WriteLine(System.Text.RegularExpressions.Regex.Replace(text,@"[^\u0000-\u007F]",
@@ -354,191 +418,99 @@ sealed class TabZ : Form {
     }
     void SendDock() {
         if(!ready || closing)return;
-        var value=json.Serialize(new {kind="dock",version=version,attached=Attached,game=game!=Zero,
-            menu=menu,busy=launchWait>0,issue=problem});
-        if(previous!=value){
-            try {web.CoreWebView2.PostWebMessageAsJson(value);previous=value;}
-            catch(Exception){Loss(CoreWebView2ProcessFailedKind.BrowserProcessExited,generation,null);}
-        }
-    }
-    void Open() {
-        if(Attached || launchWait>0)return;
-        Sync();
-        if(Attached || problem!="")return;
-        var p=new ProcessStartInfo(Path.Combine(install,"PokemonZTabs.exe")){
-            WorkingDirectory=install,UseShellExecute=false,WindowStyle=ProcessWindowStyle.Minimized};
-        using(var launched=Process.Start(p))launchWait=100;
-        SendDock();
-    }
-    void Sync() {
-        if(test || closing || WindowState==FormWindowState.Minimized)return;
-        if(form!=Zero && !Attached){clip.Visible=false;form=game=Zero;menu=false;}
-        if(form==Zero) {
-            if(launchWait>0)launchWait--;
-            problem="";
-            var candidates=Process.GetProcessesByName("PokemonZTabs")
-                .Where(p=>p.MainWindowHandle!=Zero && p.MainWindowTitle=="PokemonZ Tabs").ToList();
-            if(candidates.Count>1) problem="Several game windows are open. Keep one open and try again.";
-            else if(candidates.Count==1) {
-                var p=candidates[0];
-                if(!String.Equals(Binary(p.Id),Path.Combine(install,"PokemonZTabs.exe"),StringComparison.OrdinalIgnoreCase))
-                    problem="Another copy of PokémonZ Tabs is active. Close it to use this version.";
-                else if(Process.GetProcessesByName("pythonw").Any(q=>q.MainWindowTitle.StartsWith("TabZ ") && q.MainWindowTitle.EndsWith("Game control")))
-                    problem="Close the older TabZ dashboard first. Your game can stay open.";
-                else Attach(p.MainWindowHandle,p.Id);
-            }
-            foreach(var proc in candidates)proc.Dispose();
-        }
-        if(Attached) {
-            IntPtr found=Zero;
-            EnumChildWindows(form,(h,d)=>{
-                Box b;
-                if(IsWindowVisible(h) && GetClientRect(h,out b) && b.Width==960 && b.Height==608
-                    && Caption(h).Trim()=="Pokemon Z" && (h==game || String.Equals(Path.GetFileName(Binary(Pid(h))),"dreamseeker.exe",StringComparison.OrdinalIgnoreCase))) {
-                    found=h;return false;
-                }
-                return true;
-            },Zero);
-            if(game!=found){game=found;menu=false;}
-            Place();
-        }
-        SendDock();
-    }
-    void Attach(IntPtr h,int pid) {
-        maximized=IsZoomed(h);
-        if(maximized || IsIconic(h))ShowWindow(h,4);
-        if(!GetWindowRect(h,out saved) || Pid(h)!=pid)return;
-        style=GetLong(h,-16);ext=GetLong(h,-20);
-        launcherPid=pid;form=h;
-        SetLong(h,-16,(style & 0x7f30ffff & ~0x00040000)|0x40000000);
-        SetLong(h,-20,ext & ~0x40000);
-        SetParent(h,clip.Handle);
-        if(!Attached){
-            SetLong(h,-16,style);SetLong(h,-20,ext);form=Zero;
-            problem="Could not dock this game. Run both apps with the same Windows permissions.";return;
-        }
-        launchWait=0;problem="";
-        SetWindowPos(form,Zero,0,0,Math.Max(960,slot.Width),Math.Max(690,slot.Height),0x34);
-        Place();
-    }
-    void Place() {
-        if(!Attached || slot.Width<100 || slot.Height<100)return;
-        bool showGame=game!=Zero && !menu;
-        int w=showGame?960:Math.Max(960,slot.Width),h=showGame?608:Math.Max(690,slot.Height);
-        int cw=Math.Min(slot.Width,w),ch=Math.Min(slot.Height,h);
-        var rect=new Rectangle(slot.X+(slot.Width-cw)/2,slot.Y+(slot.Height-ch)/2,cw,ch);
-        // Keep the window tree visible for capture while looking at the atlas.
-        if(routes)rect.Location=new Point(-w-64,-h-64);
-        if(clip.Bounds!=rect)clip.Bounds=rect;
-        clip.Visible=true;clip.BringToFront();
-        Box f,g;
-        if(!GetWindowRect(form,out f))return;
-        var origin=clip.PointToScreen(Point.Empty);
-        if(showGame && GetWindowRect(game,out g)){
-            int dx=g.x-origin.X,dy=g.y-origin.Y;
-            if(dx!=0 || dy!=0)SetWindowPos(form,Zero,f.x-origin.X-dx,f.y-origin.Y-dy,0,0,0x15);
-        } else if(f.x!=origin.X || f.y!=origin.Y || f.Width!=w || f.Height!=h)
-            SetWindowPos(form,Zero,0,0,w,h,0x14);
-    }
-    void Detach() {
-        if(!Attached)return;
-        SetParent(form,Zero);SetLong(form,-16,style);SetLong(form,-20,ext);
-        SetWindowPos(form,Zero,saved.x,saved.y,saved.Width,saved.Height,0x34);
-        ShowWindow(form,8);
+        var value=json.Serialize(new {kind="dock",version=version,attached=Attached,game=game,menu=menu,busy=busy,issue=problem});
+        try {web.CoreWebView2.PostWebMessageAsJson(value);}
+        catch(Exception){Loss(CoreWebView2ProcessFailedKind.BrowserProcessExited,generation,null);}
     }
     async void Verify() {
         try {
-            await System.Threading.Tasks.Task.Delay(250);
-            if(slot.Width<960 || slot.Height<608)throw new Exception("Game slot too small: "+slot);
-            var capture=Environment.GetEnvironmentVariable("TABZ_TEST_SCREEN");
-            if(!String.IsNullOrEmpty(capture))
-                using(var image=File.Create(capture)) await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
-            using(var fixture=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--fixture"){
-                    UseShellExecute=false,RedirectStandardOutput=true,CreateNoWindow=true})) {
-                try {
-                    var handles=(await fixture.StandardOutput.ReadLineAsync()).Split(' ');
-                    var parent=new IntPtr(long.Parse(handles[0]));
-                    if(Pid(parent)!=fixture.Id)throw new Exception("Wrong test process.");
-                    Attach(parent,fixture.Id);
-                    game=new IntPtr(long.Parse(handles[1]));Place();
-                    Box actual;GetWindowRect(game,out actual);
-                    var expected=PointToScreen(new Point(slot.X+(slot.Width-960)/2,slot.Y+(slot.Height-608)/2));
-                    if(!Attached || actual.x!=expected.X || actual.y!=expected.Y)throw new Exception("Native game alignment failed.");
-                    Stage("fixture");
-                    if(fault=="renderer" || fault=="browser" || fault=="failed-recovery"){
-                        var prior=generation;
-                        var pid=controllerPid;
-                        await web.CoreWebView2.ExecuteScriptAsync("fields[0].selectedIndex=1;settings()");
-                        await System.Threading.Tasks.Task.Delay(150);
-                        var kind=fault=="browser"?CoreWebView2ProcessFailedKind.BrowserProcessExited:CoreWebView2ProcessFailedKind.RenderProcessExited;
-                        Loss(kind,prior,null);Loss(kind,prior,null);
-                        for(int i=0;i<240 && !ready && !failed;i++)await System.Threading.Tasks.Task.Delay(75);
-                        if(failed || closing)return;
-                        if(!ready || generation!=prior+1 || pid!=controllerPid || !Attached)throw new Exception("Recovery failed");
-                        if(await web.CoreWebView2.ExecuteScriptAsync("fields[0].selectedIndex===1 && state.paused===true && !state.active && !state.keys && !state.mouse")!="true")
-                            throw new Exception("State recovery failed");
-                        Stage("recovery-checked");
-                    }
-                    await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('routes').click()");
-                    await System.Threading.Tasks.Task.Delay(250);
-                    if(!routes || clip.Right>=0)throw new Exception("Route page occluded.");
-                    await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('play').click()");
-                    await System.Threading.Tasks.Task.Delay(200);
-                    if(routes || clip.Left<0)throw new Exception("Game view not restored.");
-                    Detach();
-                    if(GetAncestor(parent,2)!=parent)throw new Exception("Could not restore the game.");
-                } finally {
-                    Detach();
-                    if(Pid(form)==fixture.Id)PostMessage(form,0x10,Zero,Zero);
-                    else if(!fixture.HasExited)fixture.CloseMainWindow();
-                    form=game=Zero;
-                }
+            for(int i=0;i<40 && (slot.Width<960 || slot.Height<608);i++)
+                await System.Threading.Tasks.Task.Delay(50);
+            if(slot.Width<960 || slot.Height<608){Fail("fixture-layout");return;}
+            Command(new {op="open",generation=generation});
+            bool rendered=false;
+            for(int i=0;i<110;i++){
+                if(frame!=null && game && frame.Width==960 && frame.Height==608 && clip.Visible &&
+                    frame.GetPixel(30,30).ToArgb()==Color.SeaGreen.ToArgb()){rendered=true;break;}
+                await System.Threading.Tasks.Task.Delay(60);
             }
+            if(!rendered){Fail("fixture-render");return;}
+            Stage("fixture");
+            int nonce=token;
+            foreach(int code in new[]{0x201,0x202})
+                Command(new {op="input",generation=generation,@event=code,key=0,x=30,y=30,token=nonce});
+            for(int i=0;i<45 && frame.GetPixel(30,30).ToArgb()!=Color.SteelBlue.ToArgb();i++)
+                await System.Threading.Tasks.Task.Delay(60);
+            if(frame.GetPixel(30,30).ToArgb()!=Color.SteelBlue.ToArgb()){Fail("fixture-click");return;}
+            Stage("input-verified");
+            if(fault=="renderer" || fault=="browser" || fault=="failed-recovery"){
+                var prior=generation;
+                var pid=controllerPid;
+                await web.CoreWebView2.ExecuteScriptAsync("fields[0].selectedIndex=1;settings()");
+                await System.Threading.Tasks.Task.Delay(150);
+                var kind=fault=="browser"?CoreWebView2ProcessFailedKind.BrowserProcessExited:CoreWebView2ProcessFailedKind.RenderProcessExited;
+                Loss(kind,prior,null);Loss(kind,prior,null);
+                for(int i=0;i<240 && !ready && !failed;i++)await System.Threading.Tasks.Task.Delay(75);
+                if(failed || closing)return;
+                if(!ready || generation!=prior+1 || pid!=controllerPid || !Attached)throw new Exception("Recovery failed");
+                if(await web.CoreWebView2.ExecuteScriptAsync("fields[0].selectedIndex===1 && state.paused===true && !state.active && !state.keys && !state.mouse")!="true")
+                    throw new Exception("State recovery failed");
+                Stage("recovery-checked");
+            }
+            await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('routes').click()");
+            await System.Threading.Tasks.Task.Delay(250);
+            if(!routes || clip.Visible)throw new Exception("Route page occluded");
+            await web.CoreWebView2.ExecuteScriptAsync("document.getElementById('play').click()");
+            await System.Threading.Tasks.Task.Delay(200);
+            if(routes || !clip.Visible)throw new Exception("Game view unavailable");
             Stage("verified");Environment.ExitCode=0;Close();
         } catch(Exception ex){Fail("fixture-"+ex.GetType().Name,ex.HResult);}
     }
     void OnClosing(object sender,FormClosingEventArgs e) {
         if(closing)return;
-        bool endGame=false;
-        if(!test && Attached && e.CloseReason==CloseReason.UserClosing && Environment.ExitCode==0){
-            var choice=MessageBox.Show(this,"Close the game too?\n\nYes closes the game. No keeps your session open in PokémonZ Tabs.",
-                "Exit TabZ",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button3);
-            if(choice==DialogResult.Cancel){e.Cancel=true;return;}
-            endGame=choice==DialogResult.Yes;
-        }
         closing=true;limit.Stop();Suspend();
         if(controller!=null)try{controller.StandardInput.Close();}catch{}
-        Detach();
-        if(endGame && Pid(form)==launcherPid)PostMessage(form,0x10,Zero,Zero);
         DisposeView();
+        if(frame!=null)frame.Dispose();
+        if(pixels!=null)pixels.Dispose();
+        if(mapping!=null)mapping.Dispose();
         TraceEvent("closed","",Environment.ExitCode);
+    }
+    [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint id);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern IntPtr OpenInputDesktop(int flags,bool inherit,int access);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desk);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetUserObjectInformationW(IntPtr desk,int index,StringBuilder name,int size,out int needed);
+    static string DeskName(IntPtr h) {
+        int len;var name=new StringBuilder(256);
+        return h!=Zero && GetUserObjectInformationW(h,2,name,512,out len)?name.ToString():"";
+    }
+    static bool Isolated(){
+        string expected=Environment.GetEnvironmentVariable("TABZ_SANDBOX");
+        if(String.IsNullOrEmpty(expected) || !expected.StartsWith("TabZ_") || DeskName(GetThreadDesktop(GetCurrentThreadId()))!=expected)return false;
+        var h=OpenInputDesktop(0,false,1);
+        try {string active=DeskName(h);return active.Length>0 && active!=expected;}
+        finally {if(h!=Zero)CloseDesktop(h);}
     }
     [STAThread]
     static void Main(string[] args) {
-        if(args.Contains("--contained") && (!args.Contains("--self-test") || Console.ReadLine()!="GO")){
-            Environment.ExitCode=2;return;
-        }
+        bool test=args.Contains("--self-test"),first;
+        if((test || args.Contains("--fixture")) && !Isolated()){Environment.ExitCode=2;return;}
+        if(test && (!args.Contains("--contained") || Console.ReadLine()!="GO")){Environment.ExitCode=2;return;}
         SetProcessDPIAware();
         if(args.Contains("--fixture")){
-            using(var fixture=new TestWindow {Opacity=0,ShowInTaskbar=false,Size=new Size(1040,740)}){
-                var panel=new Panel {Size=new Size(960,608),Location=new Point(26,68)};
+            using(var fixture=new TestWindow {Text="PokemonZ Tabs",ShowInTaskbar=false,Size=new Size(1040,740)}){
+                var panel=new Panel {Text="Pokemon Z",BackColor=Color.SeaGreen,Size=new Size(960,608),Location=new Point(26,68)};
+                panel.MouseUp+=(s,e)=>{panel.BackColor=Color.SteelBlue;};
                 fixture.Controls.Add(panel);
-                var limit=new Timer {Interval=15000};
+                var limit=new Timer {Interval=30000};
                 limit.Tick+=(s,e)=>fixture.Close();limit.Start();
-                fixture.Shown+=(s,e)=>{Console.WriteLine(fixture.Handle+" "+panel.Handle);Console.Out.Flush();};
                 Application.Run(fixture);
             }
             return;
         }
-        bool test=args.Contains("--self-test"), first;
         using(var mutex=new System.Threading.Mutex(true,"Local\\TabZ-Browser"+(test?Guid.NewGuid().ToString():""),out first)){
-            if(!first){
-                foreach(var proc in Process.GetProcessesByName("TabZ")){
-                    var h=proc.MainWindowHandle;
-                    if(h!=Zero && proc.MainWindowTitle.StartsWith(title)){if(IsIconic(h))ShowWindow(h,4);FlashWindow(h,true);break;}
-                }
-                return;
-            }
+            if(!first)return;
             Application.EnableVisualStyles();
             Application.Run(new TabZ(test));
         }

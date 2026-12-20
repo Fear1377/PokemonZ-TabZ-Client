@@ -377,6 +377,8 @@ class Host:
         """Avoid changing another program's capture, even with a posted button press."""
         if not s.attached or s.in_front():
             return False
+        if os.environ.get("TABZ_SANDBOX") and off_input_desktop():
+            return False
         info=GUI();info.cb=C.sizeof(info)
         if not mine.GetGUIThreadInfo(0,C.byref(info)):
             return True
@@ -452,6 +454,13 @@ class Host:
         target=getattr(target,"value",target)
         if not target or not mine.IsWindow(p.HANDLE(target)):
             return False
+        if os.environ.get("TABZ_SANDBOX"):
+            from isolation import verify, getdesk, name as desktop_name
+            try:
+                if desktop_name(getdesk(mine.GetWindowThreadProcessId(p.HANDLE(target),None)))!=verify():
+                    return False
+            except (OSError,RuntimeError):
+                return False
         pid=pid_of(target)
         if not pid or pid not in s.original_pids:
             return False
@@ -955,6 +964,10 @@ def on_hidden_desk():
 
 
 def main():
+    if os.environ.get("PZ_DASH_STOP") or os.environ.get("TABZ_SANDBOX"):
+        sys.path.insert(0,str(HERE.parents[4]/"ui"))
+        from isolation import verify
+        verify()
     on_hidden_desk()
     a = argparse.ArgumentParser(); a.add_argument("--exe"); a.add_argument("--data"); a.add_argument("--attach", type=int, nargs=2, metavar=("FORM", "GAME"))
     a = a.parse_args()

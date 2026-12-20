@@ -91,7 +91,7 @@ def test(root):
     verify(runtime_files(root), lambda p: (root/p).read_bytes())
     smoke(root)
     for folder in ('ui', BOT/'level-run', BOT/'levels'):
-        subprocess.run([root/PYTHON, '-B', '-s', '-m', 'unittest', 'discover'],
+        subprocess.run([sys.executable, '-B', root/'ui/isolation.py', 'tests', root/PYTHON],
                        cwd=root/folder, check=True, env=dict(os.environ, PZ_CLIENT='tabs'))
 
 

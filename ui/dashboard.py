@@ -1,10 +1,11 @@
-"""TabZ controller. The WebView2 shell owns the UI and docks the native game."""
+"""Private desktop controller. The interactive shell receives pixels and status only."""
 import json
 import os
 import queue
 import re
 import subprocess as sp
 import sys
+from pathlib import Path
 import threading
 import time
 
@@ -102,6 +103,7 @@ class Controller:
         self.values=DEFAULTS.copy()
         self.record=False
         self.starting=None
+        self.port=None
 
     def signal_loss(self):
         # Called by the input pipe reader before processing queued UI commands.
@@ -235,6 +237,11 @@ class Controller:
     def start(self,cmd):
         if not self.playable():
             return
+        if self.port and (self.port.menu or self.port.view!=self.port.board or
+                          tuple(self.frame["pair"])!=(self.port.form,self.port.board) or
+                          time.monotonic()-self.port.fresh>1):
+            self.note("Wait for the live game view before starting.")
+            return
         values=cmd["values"]
         if not isinstance(values,list) or len(values)!=7 or not all(isinstance(v,str) for v in values):
             return
@@ -288,11 +295,21 @@ class Controller:
     def command(self,cmd):
         op=cmd.get("op")
         if op=="suspend":
+            if self.port:
+                with self.port.lock:self.port.release()
             self.suspend()
         elif op=="hello":
             self.handshake(cmd)
         elif self.control_lost.is_set() or cmd.get("generation",0)!=self.generation:
             return
+        elif self.port and op=="open":
+            try:self.port.open()
+            except (OSError,RuntimeError):
+                self.port.report("Unable to start the isolated game. Check your installation.")
+        elif self.port and op=="menu" and not self.run:
+            with self.port.lock:self.port.menu=not self.port.menu
+        elif self.port and op=="input":
+            self.port.input(cmd,self.run.guard if self.run else None)
         elif op=="settings":
             values=cmd.get("values")
             if isinstance(values,list) and len(values)==7 and all(isinstance(v,str) and len(v)<100 for v in values):
@@ -304,6 +321,8 @@ class Controller:
         elif op=="stop" or (op=="pause" and self.run):
             self.stop(op=="pause")
         elif op=="locks":
+            if self.port:
+                with self.port.lock:self.port.release()
             self.mouse,self.keys=cmd.get("mouse") is True,cmd.get("keys") is True
             if self.run and self.run.guard:
                 self.run.guard.set_locked(self.mouse,self.keys)
@@ -357,7 +376,12 @@ class Controller:
                         source,data=self.events.get(timeout=.1)
                         if source=="exit":
                             break
-                        if source=="cmd":
+                        if source=="dock":
+                            if not data.get("attached") and self.run:self.stop()
+                            self.send("dock",**data)
+                        elif source=="port_error":
+                            self.suspend()
+                        elif source=="cmd":
                             self.command(data)
                         elif source is self.reader:
                             self.observe(data)
@@ -384,10 +408,21 @@ class Controller:
                 self.run.close()
             self.disconnect_reader()
             self.finish_recording()
+            if self.port:self.port.close()
+
+
+def main(args):
+    from isolation import verify
+    from game_port import Port
+    verify()
+    if not re.fullmatch(r"TabZView_[a-f0-9]{32}",args[0]):
+        raise RuntimeError("Invalid view channel.")
+    fixture=len(args)>1 and args[1]=="--fixture"
+    client=Controller(0,fixture=fixture)
+    exe=Path(args[2]) if fixture else INSTALL/"PokemonZTabs.exe"
+    client.port=Port("Local\\"+args[0],exe,lambda kind,**fields:client.events.put((kind,fields)),fixture)
+    client.loop()
 
 
 if __name__=="__main__":
-    shell=int(sys.argv[1].split("=",1)[1])
-    if shell<=0:
-        raise SystemExit("Start TabZ with start-dashboard.cmd.")
-    Controller(shell,fixture="--fixture" in sys.argv).loop()
+    raise SystemExit("Use start-dashboard.cmd.")

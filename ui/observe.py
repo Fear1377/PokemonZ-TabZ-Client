@@ -21,7 +21,9 @@ import native_reconnect
 
 def windows(shell=None):
     matches = []
-    for f in p.all_windows(shell, not shell):
+    from isolation import verify, getdesk, threadid
+    verify()
+    for f in p.all_windows(getdesk(threadid()),True):
         if not p.win_visible(f):
             continue
         title = C.create_unicode_buffer(100)
@@ -131,7 +133,7 @@ def watch(once=False, managed=False, shell=None):
                 pair=found[0]
                 pending.reset()
                 host=Host(None,None,pair)
-                host.foreground_reconnect=True
+                host.foreground_reconnect=False  # Picker stays inside the private game view.
                 if watcher:
                     watcher.close()
                     watcher=None
