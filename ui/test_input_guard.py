@@ -111,6 +111,13 @@ class InputTest(unittest.TestCase):
         with patch.dict(os.environ,TABZ_SANDBOX="Default"):
             with self.assertRaises(RuntimeError):self.guard.start()
 
+    def test_wrong_job_fails_before_launch(self):
+        import isolation,game_port
+        with patch.object(isolation,"injob",return_value=True), patch.object(game_port,"create") as launch:
+            with self.assertRaisesRegex(RuntimeError,"sandbox job"):
+                game_port.Game("unreachable.exe")
+            launch.assert_not_called()
+
     def test_background_post_preserves_capture_and_focus(self):
         self.host.input_priority.observe()
         with patch.object(p,"post",return_value=True) as post, \

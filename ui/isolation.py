@@ -50,6 +50,7 @@ threadid=api(kernel,"GetCurrentThreadId",D)
 close=api(kernel,"CloseHandle",W.BOOL,H)
 newjob=api(kernel,"CreateJobObjectW",H,P,W.LPCWSTR)
 assign=api(kernel,"AssignProcessToJobObject",W.BOOL,H,H)
+openjob=api(kernel,"OpenJobObjectW",H,D,W.BOOL,W.LPCWSTR)
 setjob=api(kernel,"SetInformationJobObject",W.BOOL,H,C.c_int,P,D)
 injob=api(kernel,"IsProcessInJob",W.BOOL,H,H,P)
 create=api(kernel,"CreateProcessW",W.BOOL,W.LPCWSTR,W.LPWSTR,P,P,W.BOOL,D,P,W.LPCWSTR,P,P)
@@ -75,11 +76,19 @@ def active_name():
 
 def verify():
     expected=os.environ.get("TABZ_SANDBOX","")
-    inside=W.BOOL()
     if (not re.fullmatch(r"TabZ_[a-f0-9]{32}",expected)
-            or name(getdesk(threadid()))!=expected or active_name().casefold()==expected.casefold()
-            or not injob(H(-1),None,C.byref(inside)) or not inside.value):
+            or name(getdesk(threadid()))!=expected or active_name().casefold()==expected.casefold()):
         raise RuntimeError("Input isolation unavailable. TabZ stopped before opening the game.")
+    # Matching a desktop is insufficient. An app-execution alias can start
+    # a child outside this job. Never accept a worker in another job.
+    job=need(openjob(4,False,"Local\\"+expected+"_job"))
+    try:
+        inside=W.BOOL()
+        need(injob(H(-1),job,C.byref(inside)))
+        if not inside.value:
+            raise RuntimeError("Worker escaped the sandbox job. Start via start-dashboard.cmd.")
+    finally:
+        close(job)
     return expected
 
 
@@ -92,7 +101,7 @@ def run(args):
         desk=need(newdesk(tag,None,None,0,0x000F007F,None))
         if name(desk)!=tag or active_name().casefold()==tag.casefold():
             raise RuntimeError("Private desktop verification failed.")
-        job=need(newjob(None,None))
+        job=need(newjob(None,"Local\\"+tag+"_job"))
         limits=C.create_string_buffer(144 if C.sizeof(P)==8 else 112)
         D.from_buffer(limits,16).value=0x2000
         need(setjob(job,9,limits,C.sizeof(limits)))
@@ -143,7 +152,10 @@ def inside(args):
     if args[0]=="webview":
         return sp.call([args[1],"--self-test","--contained"],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr,creationflags=sp.CREATE_NO_WINDOW)
     if args[0]=="tests":
-        return sp.call([args[1],"-s","-B","-m","unittest","discover"],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr,creationflags=sp.CREATE_NO_WINDOW)
+        interpreter=Path(args[1]).resolve()
+        if interpreter.parent.name.casefold()=="windowsapps":
+            raise RuntimeError("Use a Python interpreter directly, not an app-execution alias.")
+        return sp.call([interpreter,"-s","-B","-m","unittest","discover"],stdin=sys.stdin,stdout=sys.stdout,stderr=sys.stderr,creationflags=sp.CREATE_NO_WINDOW)
     raise ValueError("Unknown sandbox operation")
 
 
