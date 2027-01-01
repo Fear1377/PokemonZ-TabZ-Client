@@ -5,8 +5,8 @@ from multiprocessing.connection import Client
 from pathlib import Path
 from threading import Lock
 from PIL import Image
-import requests_guard
-from control_priority import ManualIntervention, MANUAL_RECEIPT
+import eggs, requests_guard
+from control_priority import refusal
 
 HERE = Path(__file__).resolve().parent
 import os
@@ -44,10 +44,21 @@ def call(name, *args):
             if _c is not None: _c.close()
             _c = None; raise RuntimeError("PokemonZ Tabs host isn't answering: " + str(e)) from None
     if not ok:
-        if out == MANUAL_RECEIPT:
-            raise ManualIntervention()
+        if stop := refusal(out):
+            raise stop
         raise RuntimeError(out)
     return out
+
+
+def claim(allies,slot):
+    if _identity is None or not _identity.saw_no_owner(allies):
+        return False
+    _identity.keep_roles(allies,slot)
+    return True
+
+
+def wrong_battler(frame):
+    return bool(_identity is not None and _identity.wrong_battler(frame))
 
 
 def alive():
@@ -118,6 +129,8 @@ def annotate(im,labels,ready,captured):
             elif re.fullmatch(r"(?:main Pok[eé]mon|player)(?:'s)? turn[!.]?",t,re.I):
                 hud["turnRole"]="me"
         if x < 20 and 380 <= y <= 392: hud["log"] = t.splitlines()
+        if 0 <= x < 32 and 445 <= y <= 590 and t:
+            eggs.read(eggs.lines(t))
         if 0 <= x < 32 and 445 <= y <= 590 and "\n" in t:
             lines = t.splitlines()
             if any(_reward.fullmatch(line.strip()) or _system.match(line.strip()) for line in lines):
@@ -136,10 +149,12 @@ def annotate(im,labels,ready,captured):
     return im
 def pointer(): return tuple(call("pointer"))
 def snap_pointer(): return snap(), pointer()
-def hover(x, y): call("hover", int(x), int(y))
-def click_here(x, y): call("click_here", int(x), int(y))
-def click(x, y): call("click", int(x), int(y))
-def right_click(x, y): call("right_click", int(x), int(y))
+POINTER = [None]                              # where the last of these put the game's pointer
+
+def hover(x, y): POINTER[0] = int(x), int(y); call("hover", int(x), int(y))
+def click_here(x, y): POINTER[0] = int(x), int(y); call("click_here", int(x), int(y))
+def click(x, y): POINTER[0] = int(x), int(y); call("click", int(x), int(y))
+def right_click(x, y): POINTER[0] = int(x), int(y); call("right_click", int(x), int(y))
 def move(key, seconds): call("move", key, float(seconds))
 
 def try_move_tiles(key, tiles):

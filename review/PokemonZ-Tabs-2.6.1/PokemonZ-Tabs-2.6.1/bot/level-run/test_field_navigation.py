@@ -1,11 +1,13 @@
 """Offline routing and recognition checks. Use the bundled Python from level-run."""
 import os
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 os.environ["PZ_CLIENT"]="tabs"
 from PIL import Image
+import numpy as np
 import nav
 import campaign
 import fieldfoes
@@ -19,6 +21,30 @@ HERE=Path(__file__).resolve().parent
 
 
 class RouteTests(unittest.TestCase):
+    def test_encounter_while_reacquiring_route_resumes_same_destination(self):
+        from unittest.mock import Mock
+        game=Mock(state=None)
+        game.path.pos=(-7,207)
+        game.path.walk.side_effect=[RuntimeError('lost track after Left 2'),True]
+        game.path.fix.side_effect=nav.Battle()
+        self.assertTrue(campaign.Campaign.travel(game,(-40,225)))
+        game.battle.assert_called_once_with()
+        self.assertEqual([a.args[0] for a in game.path.walk.call_args_list],[(-40,225)]*2)
+        game.path.walk.side_effect=RuntimeError('unrelated')
+        with self.assertRaisesRegex(RuntimeError,'unrelated'):
+            campaign.Campaign.travel(game,(-40,225))
+        game.battle.assert_called_once_with()
+
+    def test_pass_shore_transit_avoids_spawn_clusters(self):
+        origin,goal=(14,169),(-40,225)
+        spawns=world.spawners()['BlueNestPass']
+        path=routing.route(origin,goal,risks=routing.transit_risks())
+        direct=routing.route(origin,goal)
+        self.assertLessEqual(len(path),len(direct)+2)
+        self.assertLessEqual(sum(min(campaign.distance(tile,s) for s in spawns)<=2 for tile in path),12)
+        self.assertNotIn((-7,207),path)
+        self.assertEqual(path[-1],goal)
+
     def test_real_spawner_routes_against_supplied_dmm(self):
         source=(HERE.parents[3]/"World (1).dmm").read_text(encoding="utf8",errors="replace")
         header,blob=source.split("(1,1,1) = {",1)
@@ -113,6 +139,86 @@ class FieldTests(unittest.TestCase):
         self.assertEqual([(name,x,y) for name,x,y,_ in fieldfoes.see(frame)],
                          [("Paras",684,161),("Paras",308,350)])
 
+    def test_sprites_low_on_the_screen_at_dawn_and_dusk(self):
+        from forest_look import _slope
+        with Image.open(HERE/"atlas/fixture-forest.png") as f:
+            day=np.asarray(f.convert("RGB")).astype(float)
+        with Image.open(HERE/"atlas/fixture-forest.png") as f:
+            sprite=np.asarray(f.convert("RGB").crop((669,138,699,166))).astype(float)
+        for area,ground in ((campaign.FOREST,(88,144,0)),(campaign.PASS,(80,184,24))):
+            for tone,color in ((0,(255,162,72)),(1,(133,11,177))):
+                a=np.zeros((608,960,3)); a[:446]=ground
+                part=sprite.copy(); part[(np.abs(sprite-(88,144,0)).max(2)<=3)]=ground
+                a[120:148,669:699]=part; a[340:368,500:530]=part
+                share=_slope()[tone]
+                a[:446]=np.floor(a[:446]*.85*(1-share)+share*np.array(color))
+                frame=Image.fromarray(a.astype(np.uint8)); frame.info["hud"]={"map":area}
+                self.assertEqual(sorted((name,x) for name,x,_,_ in fieldfoes.see(frame)),[("Paras",515),("Paras",684)],(area,tone))
+
+    def test_vespiquen_is_named_and_not_taken_for_a_combee(self):
+        import numpy as np
+        from forest_look import _slope
+        with Image.open(HERE/"atlas/fixture-vespiquen-dawn.png") as f:
+            seen=np.asarray(f.convert("RGB"))
+        a=np.zeros((608,960,3)); a[:446]=(88,144,0); share=_slope()[0]
+        a[:446]=np.floor(a[:446]*.85*(1-share)+share*np.array((255,162,72)))
+        a[300:372,180:260]=seen                       # where she stood
+        frame=Image.fromarray(a.astype(np.uint8)); frame.info["hud"]={"map":campaign.FOREST}
+        self.assertEqual([name for name,_,_ in campaign.sightings(frame)],["Vespiquen"])
+
+    def test_a_meadow_tree_at_dusk_is_no_large_figure(self):
+        """2026-12-26 17:58:54: a tree of the Meadow and the Rattata beside it, seen from the edge of the forest."""
+        with Image.open(HERE/"atlas/fixture-meadow-edge-dusk.png") as f:
+            view=f.convert("RGB")
+        view.info["hud"]={"map":campaign.FOREST}
+        self.assertEqual(fieldfoes.large(view),[])
+
+    def test_the_first_walk_after_a_fight_gets_one_press_more(self):
+        """2026-12-22 to 26: the first press after a fight moved nobody, 179 of 183 single steps."""
+        sent=[]
+        run=object.__new__(campaign.Campaign)
+        run.stage=run.state=None
+        with tempfile.TemporaryDirectory() as folder,patch.object(nav.tabs_io,"try_move_tiles",lambda key,n:sent.append(n) or True), \
+                patch.object(nav.time,"sleep"),patch.dict(os.environ,PZ_CLIENT="tabs"):
+            run.directory=Path(folder)
+            for tiles,careful,expected in ((1,False,[2]),(4,False,[5]),(5,False,[1,5]),(1,True,[1])):
+                run.event("battle result",result="returned to field")
+                sent.clear()
+                nav.Nav.move_tiles("Up",tiles,careful)
+                self.assertEqual(sent,expected)
+                sent.clear()
+                nav.Nav.move_tiles("Up",tiles)
+                self.assertEqual(sent,[tiles])
+
+    def test_no_press_more_when_the_next_tile_is_not_free(self):
+        for free in (True,False):
+            player=object.__new__(campaign.RunNav)
+            player.last_field_at,player.pos,player.scene,player.first_input_logged=None,(8,65),campaign.FOREST,True
+            player.clear=lambda tiles:free and tiles==[(8,67)]
+            nav.Nav.first_press_lost=True
+            with patch.object(nav.Nav,"step",lambda *_:1):
+                player.step("Up",1)
+            self.assertEqual(nav.Nav.first_press_lost,free)
+        nav.Nav.first_press_lost=False
+
+    def test_large_figure_is_seen_day_and_night_and_kept_away_from(self):
+        with Image.open(HERE/"atlas/fixture-forest.png") as f:
+            view=f.convert("RGB")
+        view.info["hud"]={"map":campaign.FOREST}
+        self.assertEqual(fieldfoes.large(view),[])
+        a=np.asarray(view).copy(); y,x=np.ogrid[:608,:960]
+        a[((x-620)/28)**2+((y-160)/28)**2<1]=(150,60,200)
+        for light in (1,.5):
+            frame=Image.fromarray(np.rint(a*light).astype(np.uint8)); frame.info["hud"]={"map":campaign.FOREST}
+            (name,left,foot),=fieldfoes.large(frame)
+            self.assertLess(abs(left-620)+abs(foot-188),8)
+            self.assertIn(name,campaign.BOSSES)
+            nav=object.__new__(campaign.RunNav)
+            nav.frame,nav.sighting_frame,nav.species,nav.pos,nav.scene=frame,None,"Paras",(0,0),campaign.FOREST
+            nav.patrol_hazards,nav.avoid_encounters_to_heal,nav.strong={},False,True
+            dx,dy=campaign.relative(left,foot)
+            self.assertIn((dx,dy),nav.transit_hazards())
+
     def test_grass_floor_and_local_player_exclusion(self):
         frame=Image.new("RGB",(960,608),(80,184,24))
         frame.info["hud"]={"map":campaign.PASS}
@@ -141,6 +247,22 @@ class FieldTests(unittest.TestCase):
     def test_unrelated_ok_is_ignored(self):
         with patch.object(recover.tabs_io,"call",return_value=[(255,376,"Ok"),(13,378,"Other text")]):
             self.assertIsNone(recover.healer_button())
+
+
+class CombeeTests(unittest.TestCase):
+    def test_a_combee_is_no_boss_and_a_much_larger_one_is(self):
+        """2026-12-23 11:16:24: she waited eight seconds for a Vespiquen that was a Combee."""
+        from pathlib import Path
+        from unittest.mock import patch
+        from PIL import Image
+        import fieldfoes
+        im=Image.open(Path(__file__).resolve().parent/"fixtures/combee.png").convert("RGB")
+        im.info["hud"]={"map":"Bug Bite Forest"}
+        names=[row[0] for row in fieldfoes.see(im)]
+        self.assertIn("Combee",names)
+        self.assertNotIn("Vespiquen",names)
+        with patch.object(fieldfoes,"LARGEST_COMBEE",60):
+            self.assertIn("Vespiquen",[row[0] for row in fieldfoes.see(im)])
 
 
 if __name__=="__main__":

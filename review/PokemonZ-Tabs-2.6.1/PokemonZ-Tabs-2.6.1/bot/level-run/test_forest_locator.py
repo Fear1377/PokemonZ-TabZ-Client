@@ -27,6 +27,32 @@ class TreeNavigation(unittest.TestCase):
         self.assertEqual(forest_locator.extract_trees(data),
                          [tuple(p) for p in forest_locator.json.loads(forest_locator.SOURCE.read_text())])
 
+    def test_pass_source_matches_circle_tree_layer(self):
+        data=(HERE.parents[3]/'World (1).dmm').read_text(encoding='utf8',errors='replace')
+        self.assertEqual(forest_locator.extract_pass_trees(data),
+                         [tuple(p) for p in forest_locator.json.loads(forest_locator.PASS_SOURCE.read_text())])
+
+    def test_pass_recovery_uses_two_clear_frames(self):
+        import numpy as np
+        mask,tiles,xs,ys,_=forest_locator.pass_map()
+        index=np.flatnonzero((tiles==(0,206)).all(axis=1))[0]
+        x,y=xs[index],ys[index]
+        crown=mask[y:y+88,x:x+196]>0
+        view=np.where(crown[:,:,None],[188,197,45],[85,171,16]).astype(np.uint8)
+        frame=Image.new("RGB",(960,608))
+        frame.paste(Image.fromarray(view).resize((784,352),Image.Resampling.NEAREST),(48,24))
+        frame.info['hud']={'map':campaign.PASS}
+        player=campaign.RunNav('main',lambda *a,**kw:None)
+        player.pos=(0,204)
+        with patch.object(player,'rawlook',return_value=frame.copy()) as fresh:
+            self.assertTrue(player.fix(((0,204),),field=frame,post_battle=True))
+            fresh.assert_called_once()
+        self.assertEqual(player.pos,(0,206))
+        frame.info['hud']={'map':campaign.FOREST}
+        self.assertIsNone(forest_locator.locate_pass(frame))
+        with patch.object(forest_locator,'pass_ranking',return_value=[(.82,(0,206)),(.8,(0,205))]):
+            self.assertIsNone(forest_locator.locate_pass(frame))
+
     def test_localize_and_plan_around_tree(self):
         frame=field()
         player=campaign.RunNav('main',lambda *a,**kw:None)

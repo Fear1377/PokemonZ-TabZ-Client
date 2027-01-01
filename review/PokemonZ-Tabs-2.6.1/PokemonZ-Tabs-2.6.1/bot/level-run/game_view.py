@@ -49,6 +49,15 @@ def processing(frame):
     return frame.size == (960,608) and zero_panel(np.asarray(frame.crop((376,468,585,574)).convert('RGB')))
 
 
+def fight_bytes(data):
+    """Whether raw BGRA pixels of the game show two health bars or more, so an arena is open."""
+    if len(data)!=960*608*4:
+        return False
+    a=np.frombuffer(data,np.uint8).reshape(608,960,4)[65:295,868:890,:3]
+    lit=((a==(74,239,173)).all(2)|(a==(48,96,240)).all(2)).sum(1)>3
+    return int(np.count_nonzero(lit&~np.r_[False,lit[:-1]]))>=2
+
+
 def processing_bytes(pixels):
     return zero_panel(np.frombuffer(pixels,np.uint8).reshape(608,960,4)[468:574,376:585,2::-1])
 

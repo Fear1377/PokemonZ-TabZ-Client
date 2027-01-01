@@ -4,16 +4,17 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from forest_targets import BEEDRILL, visible
+from forest_targets import BEEDRILL, PIDGEY, visible
 
 def portrait(name):
     with Image.open(Path(__file__).with_name("combat-reference") / (name+".png")) as image:
         return np.asarray(image.convert("RGB")).copy()
 
 
-FACES = {name: portrait(name) for name in ("Nincada", "Paras", "Weedle", "Beedrill")}
+FACES = {name: portrait(name) for name in ("Nincada", "Paras", "Weedle", "Beedrill", "Pidgey")}
 OWN_FACES = [portrait(name) for name in ("budew-owned-roster", "roselia-owned-roster")]
 COLORS = {
+    "Pidgey": set(PIDGEY["sig"]),
     "Nincada": {(240,232,224), (120,112,96), (224,208,208), (200,184,176), (88,80,80), (128,192,104)},
     "Paras": {(96,56,8), (160,88,16), (184,136,48), (224,184,80), (184,16,16), (248,72,72)},
     "Weedle": {(232,168,64), (200,112,16), (136,40,16), (200,200,200), (200,40,0), (168,72,16)},
@@ -49,6 +50,14 @@ def hostile_health(frame, species):
 
 def player_health(frame, roster):
     friends = [(face,width) for color,face,width in roster(frame) if color == "green"]
+    hud=frame.info.get("hud",{})
+    slot=hud.get("playerPartyIndex")
+    if isinstance(slot,int) and 0<=slot<len(friends):
+        return friends[slot][1]/60
+    if hud.get("combatProfile"):
+        # An evolved player can have Budew or Roselia as a companion.
+        # Never use the companion's HP to decide whether to flee or heal.
+        return hud.get("health")
     found = [width for face,width in friends if any((face != ref).mean() < .12 for ref in OWN_FACES)]
     if len(found) == 1:
         return found[0] / 60

@@ -14,6 +14,24 @@ import world_routing
 
 
 class ShoreRouteTests(unittest.TestCase):
+    def test_roaming_owl_cannot_close_the_pass_entrance(self):
+        p=campaign.RunNav("main",lambda *a,**k:None)
+        p.scene=campaign.PASS
+        p.pos=(15,169)
+        p.species=None
+        p.known_sightings=lambda:[("Hoothoot",464,213)]
+        self.assertEqual(p.transit_occupants(),{(13,170)})
+        self.assertEqual(p.transit_hazards(),{(13,170)})
+        path=world_routing.route(p.pos,(-40,225),occupied=p.transit_occupants(),
+                                 verified_origin=True,hazards=p.transit_hazards())
+        self.assertTrue(path)
+        self.assertNotIn((13,170),path)
+        p.species="Pidgey"
+        self.assertIn((14,169),p.transit_hazards())
+        p.species=None
+        p.known_sightings=lambda:[("Pidgeotto",464,213)]
+        self.assertIn((14,169),p.transit_hazards())
+
     def test_plan_and_world_endpoint(self):
         _,_,_,mode,options=tab_train.parse_options(
             ["1","2","--mode","level","--one-fight","--area","north-shore"],{})

@@ -61,6 +61,8 @@ def assist_role(im, selected):
     if not play.roster(im):
         return None
     panel=fast_io.ally_ready()
+    if panel and play.TABS and im.info.get('hud',{}).get('playerPartyIndex') is None:
+        panel=play.tabs_io.ally_moves()
     return assisted_owner(True,panel,turn_owner(im,panel=panel),selected)
 
 

@@ -12,6 +12,7 @@ import struct
 import subprocess as sp
 import threading
 import time
+import server_address
 from isolation import (api,user,kernel,verify,need,name,getdesk,threadid,newjob,assign,setjob,
                        wait,close,create,resume,terminate,Info,Startup,injob,H,D,P)
 
@@ -198,6 +199,8 @@ def reconnect_command(board):
 
 
 class Port:
+    prepare_address=True      # off in the launcher self-test, which never logs in
+
     def __init__(self,tag,exe,notify,fixture=False):
         verify()
         self.surface=Surface(tag)
@@ -221,6 +224,8 @@ class Port:
             if self.game:return
             verify()
             self.extra=tuple(extra)
+            if not self.fixture and self.prepare_address:
+                server_address.prepare(self.extra)
             self.game=Game(self.exe,self.fixture,("--fixture",) if self.fixture else self.extra)
             self.started=time.monotonic()
             self.report("")

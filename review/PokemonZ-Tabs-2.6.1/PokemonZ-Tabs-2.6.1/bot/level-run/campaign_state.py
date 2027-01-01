@@ -26,7 +26,7 @@ STAGES = (
           ((5,65),(9,66),(-1,67),(-1,72),(4,84),(5,93),(6,94),(26,76))),
     Stage("Buzz Buzz Good Night", "Beedrill", 1, ("Beedrill", "Are you ready to venture out?"),
           ((14,164),(15,166),(14,161),(14,156))),
-    Stage("Pretty Birdy", "Pidgey", 10, ("Pidgey", "Pretty Birdy"),
+    Stage("Pretty Birdy", "Pidgey", 10, ("Pidgey", "Pretty Birdy", "I'd like you to go there and teach them a lesson."),
           ((15,174),(10,180),(13,185),(14,187),(4,188),(1,187),(7,190),(10,190),(13,180))),
 )
 
@@ -36,14 +36,18 @@ def journal_progress(rows, stage):
         lines = row.splitlines()
         if not lines or lines[0].strip() != stage.name:
             continue
+        counted = None                  # the heading a line belongs to: several kinds stand below one another
         for line in lines[1:]:
-            match = re.fullmatch(r"(?:Kill|Loot|Item) Count:\s*(.*?)\s*(-?\d+)\s*/\s*(\d+)", line.strip(), re.I)
-            if match is None or int(match[3])!=stage.total:
+            match = re.fullmatch(r"(?:(Kill|Loot|Item) Count:)?\s*(?:(.*?)\s*(-?\d+)\s*/\s*(\d+))?", line.strip(), re.I)
+            if match is None:
                 continue
-            target = match[1].casefold().strip()
-            if line.lower().startswith("kill") and not target.startswith(stage.species.casefold()):
+            counted = match[1] or counted
+            if counted is None or match[4] is None or int(match[4])!=stage.total:
                 continue
-            count = int(match[2])
+            target = match[2].casefold().strip()
+            if counted.lower()=="kill" and not target.startswith(stage.species.casefold()):
+                continue
+            count = int(match[3])
             if count >= 0:
                 return min(count,stage.total)
     return None
@@ -68,6 +72,18 @@ class QuestState:
     losses: int = 0
     train_to: int | None = None
     tile: list | None = None
+
+    @classmethod
+    def reconcile(cls, saved, stage, count):
+        """Rebase only on session entry. Ordinary in-run observations stay monotonic."""
+        if count is None:
+            return cls(stage.name)
+        if (saved.name!=stage.name or saved.phase=="done" or saved.progress>count
+                or saved.phase=="turn-in" and count<stage.total):
+            saved=cls(stage.name)
+        saved.progress=count
+        saved.phase="turn-in" if count==stage.total else "hunt"
+        return saved
 
     def observe(self, rows, stage):
         count = journal_progress(rows, stage)

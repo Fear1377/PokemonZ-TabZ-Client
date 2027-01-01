@@ -23,7 +23,7 @@ sys.argv = [sys.argv[0]]
 sys.path[:0] = [str(B), str(B.parent / "levels")]
 import numpy as np
 from PIL import Image
-import play, fast_io, level_badge, recover, seek, coast_approach
+import eggs, play, fast_io, level_badge, recover, seek, coast_approach
 from kove_memory import ShoreMap, xp_received
 from meadow_trial import field_result, meadow_benchmark_area, victory_banner
 CLIENT = os.environ["PZ_CLIENT"]
@@ -536,7 +536,7 @@ def fight(area, level, encounter=None, memory=None, previous_fight_ended=None):
     for l in text.splitlines():
         try: rows.append(json.loads(l))
         except ValueError: pass
-    hits = [r for r in rows if r.get("event") in ("confirmed hit","confirmed equipped move","confirmed equipped move by PP spend")]
+    hits = [r for r in rows if r.get("event") in ("confirmed hit","confirmed equipped move")]
     im = settle()
     if im is None:
         if any(row.get("event")=="combat stalled" for row in rows):
@@ -559,7 +559,7 @@ def fight(area, level, encounter=None, memory=None, previous_fight_ended=None):
     r = dict(time=datetime.now().isoformat(timespec="seconds"), client=CLIENT, area=area, level=level, result=field_result(w,rows,xp),
              seconds=round(time.time() - start), targetClicks=sum("click" in r.get("event", "") or r.get("event")=="equipped move targeted" for r in rows),
              absorbHits=sum(row.get("event")=="confirmed hit" for row in hits),
-             unconfirmed=sum("UNCONFIRMED" in r.get("event", "") for r in rows), boosts=sum(r.get("event") == "Growth used" for r in rows), enemies=max([len(r.get("before") or []) for r in hits] or [0]),
+             unconfirmed=sum("UNCONFIRMED" in r.get("event", "") or r.get("event")=="equipped move spent PP awaiting effect" for r in rows), boosts=sum(r.get("event") == "Growth used" for r in rows), enemies=max([len(r.get("before") or []) for r in hits] or [0]),
              hp=round(recover.load_hp(), 2), levelAfter=lv, progress=pr, after=w, xpGained=xp,
              equippedHits=sum(row.get("event")=="confirmed equipped move" for row in rows))
     partner_hp=next((row["fraction"] for row in reversed(rows) if row.get("event")=="partner health"),None)
@@ -595,7 +595,7 @@ def engage(area, frame=None, memory=None, encounter=None, missed_searches=0):
     if area in SPAWNERS:
         scout = lambda current: source_travel(current,area,to_spawn=True,alternate=missed_searches)=="battle"
     return seek.approach(36,a.species,initial=frame,name=FIELDS.get(area,frame.info.get("hud",{}).get("map") if frame else None),
-                         stopped=STOP.exists,scout=scout,encounter=encounter,
+                         stopped=STOP.exists,scout=scout,encounter=encounter,navigator=lambda: _source_navigator,
                          prefer_isolated=a.advance_from_kove and area=="meadow" and a.species is None)
 
 
@@ -778,6 +778,7 @@ def walk_north_shore():
 
 
 def main():
+    eggs.listen(log,os.environ.get("PZ_RUN_DIRECTORY"))
     global _source_navigator,_healer
     STOP.unlink(missing_ok=True); end = time.time() + a.hours * 3600; errors = misses = n = 0
     if a.area=="north-shore":
@@ -917,8 +918,8 @@ def main():
                 encounter=None
                 battle_stalls=0
             errors = 0
-        except ManualIntervention:
-            log("reading field after manual input")
+        except ManualIntervention as stop:
+            log("reading field after manual input",reason=f"{type(stop).__name__}: {stop}")
             errors = 0
             encounter = None
             search_started=None

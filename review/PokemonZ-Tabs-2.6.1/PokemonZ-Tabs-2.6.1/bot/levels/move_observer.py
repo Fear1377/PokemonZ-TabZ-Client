@@ -9,7 +9,7 @@ import numpy as np
 from move_footprint import analyse
 from readiness import UnitTimers
 
-DETECTOR="2"
+DETECTOR="3"
 
 
 class SelectionStream:
@@ -58,6 +58,18 @@ class Mask:
         def shift(values):
             return frozenset((x-origin[0],y-origin[1]) for x,y in values)
         return Mask(*(shift(group) for group in (self.highlighted,self.visible,self.blocked,self.occluded,self.unknown)))
+
+    def bounded(self,expected):
+        """Attest only a full independently predicted, unobstructed shape.
+
+        Mask.read also records offscreen cells outside the move's reach. They
+        cannot make a complete one-tile melee cross unknowable. Missing paint,
+        a larger live shape, or any obstruction inside the bounds still can.
+        """
+        if (not expected or self.highlighted!=expected or not expected<=self.visible
+                or expected.intersection(self.blocked|self.occluded|self.unknown)):
+            return None
+        return Mask(self.highlighted,frozenset(expected))
 
 
 def panel_change(before, after):
@@ -121,7 +133,7 @@ class Watcher:
         self.written.add(key)
 
     def update(self,scene,mask,*,slot=None,panel=None,receipt=None,result=None,condition="default",
-               complete=False,effect=None,center=None):
+               complete=False,effect=None,center=None,bounds=None):
         if scene.seq<=self.last_seq:return
         self.last_seq=scene.seq
         prior=self.history[-1] if self.history else None
@@ -143,6 +155,12 @@ class Watcher:
         if self.active and scene.captured-self.active.scene.captured>4:
             self.active=None
             self.status="unknown"
+        # A clear board and a new explicit selection supersede a cancelled
+        # probe that never produced a cast. Never credit its mask to the next slot.
+        if slot is not None and self.active and not old_mask.highlighted and not receipt:
+            if not self.active.saved:
+                self._write(self.active,"aim",Mask(frozenset(),frozenset()),"ambiguous")
+            self.active=None
         if receipt:
             matching=[s for s,m,_,_ in scene.layout if m==receipt]
             if len(matching)==1 and not self.active:slot=matching[0]
@@ -167,7 +185,8 @@ class Watcher:
         if diff.highlighted and stable and not p.saved:
             # Only the caller with an independently bounded view can attest completeness.
             whole=complete and not (diff.blocked or diff.occluded or diff.unknown)
-            self._write(p,"aim",diff,"observed",whole)
+            bounded=diff.bounded(bounds(p.move_id)) if bounds and scene.mode=="battle" else None
+            self._write(p,"aim",bounded or diff,"observed",whole or bounded is not None)
             p.saved=True
         if not result and p.previous and p.previous.highlighted and not diff.highlighted:
             result="incomplete"

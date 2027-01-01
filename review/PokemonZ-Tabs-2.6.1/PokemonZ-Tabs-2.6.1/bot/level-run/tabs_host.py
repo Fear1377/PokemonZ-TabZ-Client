@@ -4,7 +4,7 @@ Nothing here touches the visible screen, mouse or keyboard: windows live on thei
 PrintWindow, and input is posted as messages to the game's own windows.
   python tabs_host.py --exe ...\\PokemonZTabs.exe --data <folder>   (stays running; other scripts use tabs_io.py)
 """
-import argparse, ctypes as C, json, mmap, os, struct, sys, threading, time, traceback
+import argparse, ctypes as C, hashlib, json, mmap, os, re, struct, sys, threading, time, traceback
 from ctypes import wintypes as W
 from itertools import chain
 from multiprocessing.connection import Listener
@@ -13,8 +13,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "pz-tabs"))
 import hd
-from game_view import GameUnavailable, TurnWatch, RETRY_SECONDS, blank_board, connection_issue, processing_bytes
-from control_priority import ControlPriority, MANUAL_RECEIPT, ManualIntervention
+from game_view import fight_bytes, GameUnavailable, TurnWatch, RETRY_SECONDS, blank_board, connection_issue, processing_bytes
+import fight_priority
+from control_priority import ClockAtZero, ControlPriority, Held, ManualIntervention, receipt
 p, mine = hd.p, hd.mine
 INFO = Path(os.environ.get("PZ_TABS_INFO") or HERE / "tabs-host.json")
 VK = dict(Left=0x25, Up=0x26, Right=0x27, Down=0x28)
@@ -22,7 +23,7 @@ SCAN = dict(Left=0x4B, Up=0x48, Right=0x4D, Down=0x50)
 QUEST_CLOSE_ID = 1128
 QUEST_SLOT_IDS = {1098, 1099, 1100}
 OBSERVATIONS = {"observe", "capture", "snap", "labels"}
-MANUAL_ACTIONS = {"manual_click", "manual_right_click", "manual_drag", "manual_move", "manual_close_journal"}
+MANUAL_ACTIONS = {"manual_click", "manual_right_click", "manual_drag", "manual_move", "manual_close_journal", "manual_close_leftovers"}
 
 
 class DashboardInput:
@@ -52,9 +53,28 @@ class DashboardInput:
         mask, _ = self.state()
         return bool(mask & (self.KEYBOARD if action == "manual_move" else self.MOUSE))
 
-    def check(self):
-        if (self.stop and self.stop.exists()) or self.state()[0] & self.STOP:
-            raise ManualIntervention()
+    def signal_late(self):
+        """Only the dashboard's sign of life is overdue. It never asked to stop, and the windows are still the same."""
+        if self.shared is None:
+            return False
+        form, game, mask, _, heartbeat = struct.unpack_from("<QQIII", self.shared)
+        return ((form, game) == self.windows and not mask & self.STOP
+                and ((self.now() - heartbeat) & 0xffffffff) > 2500)
+
+    def check(self, patience=4):
+        """Nothing is sent while the sign of life is missing. On an overloaded computer it can come late."""
+        waited, end = False, time.monotonic() + patience
+        while self.signal_late() and time.monotonic() < end and not (self.stop and self.stop.exists()):
+            waited = True
+            time.sleep(.05)
+        if self.stop and self.stop.exists():
+            raise ManualIntervention("the dashboard asked to stop")
+        if self.signal_late():
+            raise ManualIntervention("no sign of life from the dashboard")
+        if self.state()[0] & self.STOP:
+            raise ManualIntervention("the dashboard let go of this game")
+        if waited:
+            raise Held("the dashboard's sign of life was late")
 
 
 class LastInput(C.Structure):
@@ -82,7 +102,7 @@ class WindowInputPriority:
         tick = self.sample()
         if tick is not None and (tick != getattr(self.thread, "observed", None) or
                                  (self.owned() and ((self.now()-tick) & 0xffffffff) < 220)):
-            raise ManualIntervention()
+            raise ManualIntervention("a key or button was pressed")
 
 
 class GUI(C.Structure):
@@ -143,10 +163,38 @@ class Here:
     def close(s): pass
 
 
+EVOLUTION_WAITS = "A Pok\u00e9mon is ready to evolve. Answer the Evolution box in the game, then resume."
+
+
+KNOWN_WINDOWS = {(300, 170), (400, 400), (416, 439), (650, 393), (258, 192), (321, 210), (337, 66)}   # journal pages, update log, partner's moves, Skills, Evolution
+
+
+LEFTOVERS = {(300, 170), (400, 400), (416, 439), (650, 393), (239, 376)}
+
+
+def popup_answer(text, buttons):
+    """What to press in a question box of the game this client has no plan for, or None to leave it to the person.
+
+    Single buttons only close a notice. Offers are turned down: that gives nothing away and keeps the run going.
+    """
+    if re.search(r"password|log ?in\b|sign ?in|account|install|download", text, re.I):
+        return None
+    if len(buttons) == 1:
+        return buttons[0]
+    return next((b for b in buttons if b.strip().casefold() in ("no", "no thanks", "cancel", "decline", "later")), None)
+
+
 class Host:
+    zero = False
+    popups_due = 0.0
+    popups_open = None
+    popups_noted = frozenset()
+    evolution_due = 0.0
+    evolution_seen = None
     attached = None   # (app window, game window) when running inside an open app
     def __init__(s, exe, data, attached=None):
         s.exe, s.data = exe, data
+        s.first = fight_priority.Guard()
         s.turn_watch = TurnWatch()
         s.zero = s.view_failed = s.reconnect_sent = s.auto_reconnect = False
         s.original_pids = tuple(pid_of(h) for h in attached) if attached else ()
@@ -274,31 +322,44 @@ class Host:
         return C.string_at(bits, 960*608*4)
 
     def inspect_view(s, data):
+        return s._inspect_capture(data,False)[:2]
+
+    def _inspect_capture(s, data, include_hud):
         # A dropped connection can leave the previous red digit on a blank map.
         # Give BYOND the full retry interval even when that digit was zero.
         blank = blank_board(data)
         s.zero = not blank and processing_bytes(data)
+        # The stall watchdog and observer must agree on this capture. Do not
+        # fetch a second, potentially newer set of labels during a red zero.
+        labels = s.op_labels(True) if not blank and (s.zero or include_hud) else None
         marker = None
         if s.zero:
             # Progress in the battle log or HP/PP is evidence of a live turn.
-            marker = tuple((x,y,hash(t)) for x,y,t in s.op_labels(True)
+            marker = tuple((x,y,hash(t)) for x,y,t in labels
                            if (x<20 and 380<=y<=392) or (590<=x<=655 and 468<=y<=555))
         stalled = s.turn_watch.update(s.zero,marker)
         s.view_failed = blank or stalled
-        return blank, stalled
+        return blank, stalled, labels
 
     def still_disconnected(s):
         blank, stalled = s.inspect_view(s.read_pixels())
         return blank or stalled
 
     def op_snap(s):
+        return s._checked_capture(False)[0]
+
+    def _checked_capture(s, include_hud):
         if s.reconnect_sent:
             raise GameUnavailable("Reconnect requested. Check the game tab before restarting.")
         for attempt in range(5):
             data = s.read_pixels()
-            blank, stalled = s.inspect_view(data)
+            blank, stalled, labels = s._inspect_capture(data,include_hud)
+            if s.zero and s.op_settle_evolution() == "waiting":
+                raise GameUnavailable(EVOLUTION_WAITS)
+            if waiting := s.settle_popups():
+                raise GameUnavailable(waiting)
             if not blank and not stalled:
-                return data
+                return data, labels
             if stalled:
                 break
             time.sleep(.06)
@@ -312,7 +373,7 @@ class Host:
             while time.monotonic() < deadline:
                 time.sleep(.35)
                 if not s.still_disconnected():
-                    raise ManualIntervention()
+                    raise ManualIntervention("the game reconnected")
             s.auto_reconnect = False
             try:
                 s.reconnect_sent = native_reconnect.request(s)
@@ -327,9 +388,11 @@ class Host:
         # Capture again just before a down/click. A disconnect can land after
         # an otherwise valid targeting frame, leaving the old HUD on screen.
         if getattr(s,"protect_actions",False) and not getattr(s.input_source,"manual",False):
-            s.op_snap()
+            data = s.op_snap()
             if s.zero:
-                raise ManualIntervention()
+                raise ClockAtZero()
+            if getattr(s,"walking",False) and fight_bytes(data):
+                raise Held("a fight has started")
 
     def target(s, x, y):
         """Deepest visible child of the game window under a point, with the point in that child's own coordinates."""
@@ -439,9 +502,9 @@ class Host:
 
     def op_pointer(s): s.game(); return s.at
 
-    def check_manual_input(s):
+    def check_manual_input(s,picture=True):
         if not getattr(s.input_source, "manual", False):
-            if getattr(s,"view_failed",False):
+            if picture and getattr(s,"view_failed",False):
                 raise GameUnavailable("Waiting for a fresh game view.")
             s.dashboard.check()
             s.input_priority.check()
@@ -477,18 +540,20 @@ class Host:
 
     def post(s, *args):
         """Recheck after slow window lookups. Releases bypass pauses but recheck ownership."""
-        if s.attached and not getattr(s.input_source, "manual", False) and args[1] in (0x100,0x201,0x204,0xF5):
+        # A button (0xF5) belongs to a window of its own, not to the game picture. The game keeps its clock at zero
+        # until its question is answered, so a zero clock or an old picture is no reason to hold that click back.
+        if s.attached and not getattr(s.input_source, "manual", False) and args[1] in (0x100,0x201,0x204):
             s.guard_action()
         if s.attached:
             if (not s.owned_target(args[0])
                     or tuple(pid_of(h) for h in s.attached)!=s.original_pids):
-                raise ManualIntervention()
+                raise ManualIntervention("the window does not belong to this game")
             if args[1] in (0x200,0x201,0x204,0xF5) and s.external_capture():
                 time.sleep(.08)
-                raise ManualIntervention()
+                raise ManualIntervention("another program holds the mouse")
         if s.attached and not getattr(s.input_source, "manual", False):
             if args[1] in (0x100,0x201,0x204,0xF5):
-                s.check_manual_input()
+                s.check_manual_input(picture=args[1]!=0xF5)
             s.dashboard.check()
         return p.post(*args)
 
@@ -593,15 +658,34 @@ class Host:
                 return bool(s.post(child,0xF5,0,0))
         return bool(s.post(window,0x10,0,0))
 
+    def op_manual_close_leftovers(s):
+        """Close the game's own panels that stay open over the map, so that a trainer can start. How many there were.
+
+        Only untitled windows of sizes we know: update log, journal, Skills and the portrait's menu. Never a question box,
+        a login or the partner's moves."""
+        n = 0
+        for d in s.dialogs():
+            r = d["rect"]
+            size = r[2] - r[0], r[3] - r[1]
+            if not d["text"] and any(abs(size[0] - a) <= 12 and abs(size[1] - b) <= 12 for a, b in LEFTOVERS):
+                s.post(d["h"], 0x10, 0, 0)
+                n += 1
+        return n
+
     def ally_panel(s):
         """The partner's move panel: an untitled 258x192 pop-up of this game. None when no partner is in a fight."""
         pid=pid_of(s.game())
         panels=[]
-        for d in s.dialogs():
-            r = d["rect"]
-            if (not d["text"] and d["cls"] == "#32770" and d["enabled"] and
-                    pid_of(d["h"])==pid and (r[2] - r[0], r[3] - r[1]) == (258, 192)):
-                panels.append(d["h"])
+        # Read the owned top-level windows on every call. Asking for all
+        # dialog *children* here used to read every move and number twice
+        # before the first decision, costing the live capture its freshness.
+        for h,meta in s.desk.top():
+            if meta["pid"]!=pid or not meta["visible"] or meta["class"]!="#32770":
+                continue
+            left,top,right,bottom=meta["rect"]
+            if ((right-left,bottom-top)==(258,192) and mine.IsWindowEnabled(p.HANDLE(h))
+                    and pid_of(h)==pid and not hd.text(h)):
+                panels.append(h)
         return panels[0] if len(panels)==1 else None
 
     def op_ally_ready(s): return bool(s.ally_panel())
@@ -614,10 +698,10 @@ class Host:
         x,y,_,_=rect(panel)
         owner=pid_of(panel)
         labels=[]
-        for child,meta in s.desk.kids(panel):
-            if not meta["visible"] or pid_of(child)!=owner:
+        for child in p.all_windows(panel,False):
+            if not mine.IsWindowVisible(p.HANDLE(child)) or pid_of(child)!=owner:
                 continue
-            left,top,_,_=meta["rect"]
+            left,top,_,_=rect(child)
             if 0<=left-x<258 and 0<=top-y<192:
                 value=hd.text(child)
                 if value:
@@ -668,9 +752,19 @@ class Host:
         return i.focus if i.focus in own else None
 
     def map_control(s):
-        for c, k in s.desk.kids(s.game()):
-            r = k["rect"]
-            if k["visible"] and k["class"] == "Static" and (r[2] - r[0], r[3] - r[1]) == (960, 448): return c
+        # Revalidate the live map geometry and owner for every keystroke.
+        # Enumerating child *text* can block on unrelated chat or move UI.
+        game=s.game()
+        owner=pid_of(game)
+        name=C.create_unicode_buffer(64)
+        for h in p.all_windows(game,False):
+            if not mine.IsWindowVisible(p.HANDLE(h)) or pid_of(h)!=owner:
+                continue
+            if not p.win_class(h,name,len(name)) or name.value!="Static":
+                continue
+            x,y,right,bottom=rect(h)
+            if (right-x,bottom-y)==(960,448):
+                return h
 
     def op_focus(s):
         # Focus is owned by the user. We can only address an existing game.
@@ -682,7 +776,7 @@ class Host:
         if key not in VK or not 0 < seconds <= 5: raise ValueError("Unsupported key or hold time")
         h = s.map_control()
         if not h:
-            raise ManualIntervention()
+            raise ManualIntervention("the game's map was not found")
         down = 1 | SCAN[key] << 16 | 1 << 24
         up = down | 1 << 30 | 1 << 31
         s.post(h, 0x100, VK[key], down)
@@ -698,10 +792,18 @@ class Host:
     def op_move_tiles(s,key,count):
         if key not in VK or not 1<=count<=5:
             raise ValueError("Movement batches must contain one to five tiles.")
-        for index in range(count):
-            if index:
-                time.sleep(.075)
-            s.op_move(key,.13)
+        # A key pressed after the arena opens spends one of the three steps of our first turn.
+        s.walking=True
+        try:
+            for index in range(count):
+                if index:
+                    time.sleep(.075)
+                s.op_move(key,.13)
+        except Held as stop:
+            if str(stop)!="a fight has started":
+                raise
+        finally:
+            s.walking=False
         return True
 
     def op_press_dialog(s, button):
@@ -762,30 +864,278 @@ class Host:
         return cues
 
     def op_capture(s):
-        return s.op_snap(), s.op_labels(hud_only=True)
+        return s._checked_capture(True)
 
     def op_observe(s):
         pixels,labels=s.op_capture()
         return labels,pixels,bool(mine.IsWindowEnabled(p.HANDLE(s.game())))
 
     def op_evolution(s):
+        """Report the Evolution box to a trainer that is allowed to answer it."""
         for dialog in s.dialogs():
+            if os.environ.get("PZ_EVOLVE")=="0" and dialog["text"]=="Evolution" and dialog["cls"]=="#32770":
+                raise GameUnavailable(EVOLUTION_WAITS)
             if dialog["text"]=="Evolution" and "Yes" in dialog["buttons"] and any(
-                    "your body feels funny" in label.casefold() for label in dialog["labels"]):
-                return "Your Budew can evolve.",["Yes"]
+                    words in label.casefold() for label in dialog["labels"]
+                    for words in ("your body feels funny","do you wish for it to continue")):
+                return "Your Pokemon can evolve.",["Yes"]
         return None
+
+    def op_settle_evolution(s):
+        """The game keeps a won fight open, clock at zero, until its separate Evolution box is answered.
+
+        Returns "answered", "waiting" when the person has to choose, or None. Only a trainer has PZ_EVOLVE: 1 is
+        the person's own setting to evolve, 0 leaves the box to them. Observers never touch it.
+        """
+        allowed=os.environ.get("PZ_EVOLVE")
+        now=time.monotonic()
+        if allowed not in ("0","1") or now<s.evolution_due:
+            return None
+        s.evolution_due=now+1
+        for dialog in s.dialogs():
+            if dialog["text"]!="Evolution" or dialog["cls"]!="#32770":
+                continue
+            seen=dialog["labels"],dialog["buttons"]
+            if seen!=s.evolution_seen:
+                s.evolution_seen=seen
+                print("Evolution box:",ascii(dialog["labels"]),"buttons:",ascii(dialog["buttons"]),flush=True)
+            if allowed!="1":
+                s.evolution_due=now
+                return "waiting"
+            yes=[c for c,k in s.desk.kids(dialog["h"]) if k["visible"] and k["class"].lower()=="button"
+                 and hd.text(c).replace("&","").strip()=="Yes"]
+            if len(yes)!=1:
+                return "waiting"
+            s.post(yes[0],0xF5,0,0)
+            s.evolution_due=now+3
+            return "answered"
+        return None
+
+    # ---- the Skills window: read the moves a Pokemon knows, or put one of them on the move bar
+    skills_busy = False
+
+    def skills_window(s):
+        """(window, list control, close button) of this game's open Skills window, or None."""
+        pid=pid_of(s.game())
+        for h,meta in s.desk.top():
+            if meta["pid"]!=pid or not meta["visible"] or meta["class"]!="#32770" or hd.text(h)!="Skills":
+                continue
+            kids=[(c,k) for c,k in s.desk.kids(h) if k["visible"]]
+            rows=[c for c,k in kids if k["class"]=="MFCGridCtrl"]
+            close=[c for c,k in kids if k["class"].lower()=="button"]
+            if len(rows)==1:
+                return h,rows[0],close[0] if close else None
+        return None
+
+    def skills_rows(s, act=None):
+        """Select every move in turn and collect what the window says about it. act(grid, y) runs on the row it accepts."""
+        if not (os.environ.get("TABZ_SANDBOX") and off_input_desktop()):
+            raise RuntimeError("The Skills window is only used while the game has a desktop of its own.")
+        s.gentle()
+        s.skills_busy=True
+        found=s.skills_window()
+        try:
+            for _ in range(2):                          # soon after it was closed, the first click can go unheard
+                if found:
+                    break
+                s.op_click(701,591)
+                deadline=time.monotonic()+2
+                while time.monotonic()<deadline and not (found:=s.skills_window()):
+                    time.sleep(.15)
+            if not found:
+                raise RuntimeError("The Skills window did not open.")
+            time.sleep(.6)
+            window,grid,_=found
+            s.post(grid,0x115,6,0)                      # the list keeps its place from last time: start at the top
+            for _ in range(40):
+                s.post(grid,0x115,0,0); time.sleep(.01)
+            time.sleep(.25)
+            rows=[]; same=0; until=time.monotonic()+20       # callers wait 30 seconds for an answer
+            for n in range(40):
+                if time.monotonic()>until:
+                    break
+                y=14+19*min(n,6)
+                if n>6:
+                    s.post(grid,0x115,1,0); time.sleep(.25)
+                spot=(y<<16)|40
+                # A click can go unheard. The texts then stay those of the row before, and this move was skipped: Giga Drain on
+                # 2026-12-23 at 19:11, Mega Drain at 19:42. So the same row is clicked again before the list counts as ended.
+                for attempt in range(1 if same else 3):
+                    s.post(grid,0x200,0,spot); time.sleep(.05)
+                    s.post(grid,0x201,1,spot); time.sleep(.05)
+                    s.release(grid,0x202,0,spot); time.sleep(.35)
+                    texts=[text for c,k in s.desk.kids(window) if k["visible"] and k["class"].lower()=="static"
+                           and (text:=hd.text(c).strip())]
+                    if texts and not (rows and texts==rows[-1]):
+                        break
+                if act is not None and texts and act(texts,grid,y):
+                    return rows
+                if rows and texts==rows[-1]:
+                    same+=1
+                    if same>=2:               # the end of the list repeats its last row
+                        break
+                    continue
+                same=0
+                if texts:
+                    rows.append(texts)
+            return rows
+        finally:
+            try:
+                if (found:=s.skills_window()) and found[2]:
+                    s.post(found[2],0xF5,0,0)
+            finally:
+                s.skills_busy=False
+
+    def op_skills(s):
+        return s.skills_rows()
+
+    def drag_holder(s, control):
+        """The game's own window that holds the mouse for this control's thread, or None."""
+        info=GUI(); info.cb=C.sizeof(info)
+        thread=mine.GetWindowThreadProcessId(p.HANDLE(control),None)
+        if not mine.GetGUIThreadInfo(thread,C.byref(info)) or not info.capture:
+            return None
+        return info.capture if s.owned_target(info.capture) else None
+
+    def op_equip_move(s, name, slot):
+        """Drag one known move from the Skills list onto a slot of the move bar, by messages to the game's own controls."""
+        game=s.game()
+        corner=rect(game)
+        x,y=((750,481),(875,481),(750,545),(875,545))[slot-1]
+        end=(corner[0]+x,corner[1]+y)
+        child_at=p.decl(mine,"ChildWindowFromPointEx",p.HANDLE,p.HANDLE,W.POINT,W.UINT)
+        bar=game
+        for _ in range(12):
+            pt=W.POINT(*end); mine.ScreenToClient(p.HANDLE(bar),C.byref(pt))
+            child=child_at(p.HANDLE(bar),pt,3)
+            if not child or child==bar:
+                break
+            bar=child
+        if pid_of(bar)!=pid_of(game):
+            raise RuntimeError("The move bar changed ownership.")
+        def at(target,point):
+            pt=W.POINT(int(point[0]),int(point[1])); mine.ScreenToClient(p.HANDLE(target),C.byref(pt))
+            return ((pt.y&0xffff)<<16)|(pt.x&0xffff)
+        moved=[]; seen=[]
+        plain=lambda text:re.sub(r"[^a-z0-9]","",text.casefold())      # the list may write StunSpore
+        def drag(texts,grid,row):
+            seen.append(texts[0])
+            if plain(texts[0])!=plain(name):
+                return False
+            moved.append(True)
+            origin=rect(grid); begin=(origin[0]+40,origin[1]+row)
+            s.post(grid,0x200,0,at(grid,begin)); time.sleep(.1)
+            if not s.post(grid,0x201,1,at(grid,begin)):
+                return True
+            try:
+                time.sleep(.2)
+                for d in (3,7,12):
+                    held=s.drag_holder(grid) or grid
+                    s.post(held,0x200,1,at(held,(begin[0]+d,begin[1]+d))); time.sleep(.08)
+                held=s.drag_holder(grid) or grid
+                for i in range(1,17):
+                    point=(begin[0]+(end[0]-begin[0])*i/16,begin[1]+(end[1]-begin[1])*i/16)
+                    s.post(held,0x200,1,at(held,point))
+                    if i>12:
+                        s.post(bar,0x200,1,at(bar,point))
+                    time.sleep(.05)
+                time.sleep(.3)
+                s.release(bar,0x202,0,at(bar,end))
+                time.sleep(1)
+            finally:
+                # The list keeps the mouse after the drop. Let go, then end its capture.
+                if held:=s.drag_holder(grid):
+                    s.release(held,0x202,0,at(held,begin)); time.sleep(.2)
+                if held:=s.drag_holder(grid):
+                    s.release(held,0x1F,0,0); time.sleep(.3)
+            return True
+        for _ in range(2):                    # a row can be passed over while the list is still filling
+            if not moved:
+                s.skills_rows(drag)
+        if not moved:
+            raise RuntimeError(f"{name} is not in the Skills list. Read: {', '.join(dict.fromkeys(seen)) or 'nothing'}")
+        return True
+
+    def note_popup(s, dialog, size, pressed):
+        """Keep the text, buttons and picture of a window this client does not know, once, in the run's own folder."""
+        folder=os.environ.get("PZ_RUN_DIRECTORY")
+        key=hashlib.sha256(repr((dialog["text"],size,dialog["labels"],dialog["buttons"])).encode()).hexdigest()[:12]
+        if not folder or key in s.popups_noted or len(s.popups_noted)>=40:
+            return
+        s.popups_noted=s.popups_noted|{key}
+        print("Unknown window:",ascii(dialog["text"]),size,ascii(dialog["buttons"]),"pressed:",ascii(pressed),flush=True)
+        try:
+            place=Path(folder)/"popups"
+            place.mkdir(parents=True,exist_ok=True)
+            (place/f"{key}.json").write_text(json.dumps(dict(at=time.time(),title=dialog["text"],size=size,
+                labels=dialog["labels"],buttons=dialog["buttons"],pressed=pressed),indent=1),encoding="utf8")
+            s.desk.shot(dialog["h"],str(place/f"{key}.png"))
+        except Exception as error:
+            print("Unknown window not saved:",type(error).__name__,flush=True)
+
+    def settle_popups(s):
+        """Answer, close or report any other window of the game. Returns a message when only the person can answer.
+
+        Only a trainer does this (PZ_EVOLVE is set for it). A window this client opens itself is gone within seconds.
+        """
+        now=time.monotonic()
+        if os.environ.get("PZ_EVOLVE") not in ("0","1") or now<s.popups_due or s.skills_busy:
+            return None
+        s.popups_due=now+(1 if s.zero else 3)
+        seen=s.popups_open or {}
+        s.popups_open={}
+        message=None
+        for dialog in s.dialogs():
+            if dialog["cls"]!="#32770" or dialog["text"]=="Evolution":
+                continue
+            r=dialog["rect"]; size=(r[2]-r[0],r[3]-r[1]); h=dialog["h"]
+            since=s.popups_open[h]=seen.get(h,now)
+            kids=[(c,k) for c,k in s.desk.kids(h) if k["visible"]]
+            buttons=[b.strip() for b in dialog["buttons"] if b.strip()]
+            asks=(dialog["text"] and any(label.strip() for label in dialog["labels"]) and 1<=len(buttons)<=3
+                  and all(k["class"].lower() in ("button","static") for _,k in kids))
+            if asks:
+                pressed=popup_answer(" ".join([dialog["text"],*dialog["labels"]]),buttons)
+                s.note_popup(dialog,size,pressed)
+                press=[c for c,k in kids if k["class"].lower()=="button" and hd.text(c).replace("&","").strip()==pressed]
+                if len(press)==1:
+                    s.post(press[0],0xF5,0,0)
+                else:
+                    message="The game is asking: "+" ".join(" ".join(dialog["labels"]).split())[:200]+" Answer it in the game, then resume."
+            elif now-since>=15 and dialog["text"]=="Skills":
+                # Left open, it keeps the trainer from starting.
+                close=[c for c,k in kids if k["class"].lower()=="button"]
+                if close:
+                    s.post(close[0],0xF5,0,0)
+            elif now-since>=5 and not dialog["text"] and not buttons and 380<=size[0]<=430 and 380<=size[1]<=460:
+                s.post(h,0x10,0,0)            # the update log
+            elif now-since>=3 and not any(abs(size[0]-a)<=20 and abs(size[1]-b)<=40 for a,b in KNOWN_WINDOWS):
+                s.note_popup(dialog,size,None)
+        return message
+
+    @staticmethod
+    def quest_children(parent,owner):
+        # Desk.kids describes every child, including synchronous text reads
+        # from chat, party and move controls. Journal polling only needs live
+        # geometry, class and ownership until a particular label is identified.
+        name=C.create_unicode_buffer(256)
+        for child in p.all_windows(parent,False):
+            if (not mine.IsWindowVisible(p.HANDLE(child)) or pid_of(child)!=owner
+                    or not p.win_class(child,name,len(name))):
+                continue
+            yield child,{"visible":True,"pid":owner,"rect":rect(child),"class":name.value}
 
     def quest_panel(s):
         game = s.game()
         pid = pid_of(game)
         # The journal can be a native popup or a child embedded in this tab.
-        for h, window in chain.from_iterable(scan() for scan in (s.desk.top, lambda:s.desk.kids(game))):
+        for h, window in chain.from_iterable(scan() for scan in (s.desk.top, lambda:s.quest_children(game,pid))):
             if h==game or not window["visible"] or window["pid"] != pid:
                 continue
             size=W.RECT()
             if not p.client_rect(h,C.byref(size)) or not (275<=size.right<=320 and 145<=size.bottom<=200):
                 continue
-            controls = list(s.desk.kids(h))
+            controls = list(s.quest_children(h,pid))
             if any(meta["visible"] and meta["class"].lower() in ("button","static")
                    and hd.text(child).strip()=="Completed Quest" for child,meta in controls):
                 return h, controls
@@ -814,7 +1164,7 @@ class Host:
 
         def read_page():
             seen = []
-            for child, meta in s.desk.kids(h):
+            for child, meta in s.quest_children(h,pid):
                 if meta["visible"] and meta["class"].upper().startswith("RICHEDIT"):
                     if not read(p.HANDLE(child),0x000E,0,None,2,180,C.byref(result)):
                         continue
@@ -884,8 +1234,14 @@ class Host:
             return pages
         finally:
             if mine.IsWindow(p.HANDLE(h)) and pid_of(h)==pid:
+                # Our own window is closed even when we were just told to stop. On 2026-12-24 at 11:17:50 it stayed over the
+                # game after a pause, and no runner started for four minutes. Posting to it moves neither pointer nor focus.
+                stop=None
                 if s.attached:
-                    s.check_manual_input()
+                    try:
+                        s.check_manual_input()
+                    except (ManualIntervention,GameUnavailable) as told:
+                        stop=told
                 close = next(((c,meta) for c,meta in controls if meta["visible"] and
                               meta["class"].lower()=="button" and control_id(p.HANDLE(c))==QUEST_CLOSE_ID), None)
                 if close is None:
@@ -893,6 +1249,10 @@ class Host:
                     close = next(((c,meta) for c,meta in controls if meta["class"].lower() in ("button","static")
                                   and meta["visible"] and meta["rect"][1]-gy<30
                                   and meta["rect"][0]-gx>250), None)
+                if stop is not None:
+                    button=close and close[1]["class"].lower()=="button"
+                    s.release(*((close[0],0xF5) if button else (h,0x0010)),0,0)
+                    raise stop
                 if close: press(*close)
                 else: s.post(h,0x0010,0,0)
                 deadline=time.monotonic()+.4
@@ -917,11 +1277,23 @@ class Host:
         try: s.form(); return False
         except RuntimeError: s.g = None; s.start(); return True
 
+    def op_fight_first(s, client):
+        """While a fight runs, the client, this helper and the game go before other programs."""
+        s.first.stop()
+        if not client:
+            return ()
+        pids = client, os.getpid(), pid_of(s.game())
+        s.first.start(*pids)
+        return pids
+
     def serve(s, conn):
+        fighting = False
         p.need(p.desk_set(s.desk.h), "SetThreadDesktop")
         try:
             while True:
                 name, args = conn.recv()
+                if name == "fight_first":
+                    fighting = bool(args[0])
                 try:
                     if name in MANUAL_ACTIONS and s.attached:
                         if s.dashboard.blocked(name):
@@ -945,11 +1317,13 @@ class Host:
                             else:
                                 out = operation(*args)
                     conn.send((True, out))
-                except ManualIntervention:
-                    conn.send((False, MANUAL_RECEIPT))
+                except ManualIntervention as stop:
+                    conn.send((False, receipt(stop)))
                 except Exception as e: conn.send((False, f"{e}"))
         except (EOFError, OSError): pass
         finally:
+            if fighting:
+                s.first.stop()                 # the client stopped in the middle of a fight
             local=getattr(s,"capture_local",None)
             if local is not None and hasattr(local,"surface"):
                 dc,_,bmp,old=local.surface
@@ -974,6 +1348,8 @@ def main():
     key = os.urandom(16); pipe = rf"\\.\pipe\pz-tabs-{os.getpid()}"
     host = Host(a.exe, a.data, a.attach)
     host.protect_actions = bool(a.attach)
+    if a.attach:                               # left over if client and helper were both cut off in a fight
+        fight_priority.change(pid_of(a.attach[1]), fight_priority.ABOVE, fight_priority.NORMAL)
     host.auto_reconnect = bool(a.attach and not os.environ.get('PZ_DASH_STOP'))
     listener = Listener(pipe, "AF_PIPE", authkey=key)
     pending=INFO.with_suffix(".pending")

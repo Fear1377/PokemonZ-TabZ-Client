@@ -11,6 +11,13 @@ SPECIES_AREAS = {
     "feebas": "kove",
     "wild_rattata": "meadow",
     "bidoof": "meadow",
+    "paras": "forest",
+    "weedle": "forest",
+    "nincada": "forest",
+    "wurmple": "forest",
+    "ledyba": "forest",
+    "kricketot": "forest",
+    "pidgey": "pass",
 }
 QUEST_MODES = ("campaign", "full-campaign", "pretty-birdy", "quests")
 # Zones the level trainer can be pinned to. "auto" moves up with the character's level.

@@ -40,6 +40,30 @@ def _tables():
     return _index(letters), titles
 
 
+@lru_cache(maxsize=1)
+def _spellings():
+    """Letters the alphabet has no picture of, and every title by its length for filling them in."""
+    drawn = {label for label in _tables()[0].values() if len(label) == 1}
+    by_length = {}
+    for title in _tables()[1].values():
+        letters = re.sub("[^A-Za-z0-9]", "", title)
+        if letters:
+            by_length.setdefault(len(letters), []).append((letters, title))
+    return drawn, by_length
+
+
+def _complete(letters):
+    """A title with unknown letters, when exactly one move fits and each gap is a letter we have no picture of."""
+    word = "".join(letters)
+    known = len(word) - word.count("?")
+    if known < 3 or known * 2 < len(word):
+        return ""
+    drawn, by_length = _spellings()
+    fits = {title for spelled, title in by_length.get(len(word), ())
+            if all(b not in drawn if a == "?" else a.casefold() == b.casefold() for a, b in zip(word, spelled))}
+    return fits.pop() if len(fits) == 1 else ""
+
+
 @lru_cache(maxsize=128)
 def _decode(bits):
     ink = np.unpackbits(np.frombuffer(bits, dtype=np.uint8), count=WIDTH*HEIGHT).reshape(HEIGHT, WIDTH)
@@ -62,12 +86,38 @@ def _decode(bits):
         parts = (run[:, :5], run[:, 5:]) if right-left == 10 else (run,)
         for part in parts:
             label = alphabet.get(_letter_key(part))
-            if not label:
+            if not label and part.shape[1] > 8:
                 return ""
-            letters.append(label)
-    if not letters[0][0].isupper():
+            letters.append(label or "?")
+    if letters[0] != "?" and not letters[0][0].isupper():
         return ""
+    if "?" in letters:
+        return _complete(letters)
     return titles.get("".join(letters).casefold(), "")
+
+
+@lru_cache(maxsize=128)
+def _scan(bits):
+    # A static card is reread for actor, selection and confirmation leases.
+    # Cache the complete title region only, never a prior slot or an actor.
+    wide=WIDTH+16
+    ink=np.unpackbits(np.frombuffer(bits,dtype=np.uint8),count=wide*(HEIGHT+6)).reshape(HEIGHT+6,wide)
+    if not ink.any():
+        return ""
+    title=_decode(np.packbits(ink[3:3+HEIGHT,8:8+WIDTH]).tobytes())
+    if title:
+        return title
+    found=set()
+    for y in range(7):
+        for x in range(17):
+            if x==8 and y==3:
+                continue
+            name=_decode(np.packbits(ink[y:y+HEIGHT,x:x+WIDTH]).tobytes())
+            if name:
+                found.add(name)
+                if len(found)>1:
+                    return ""
+    return next(iter(found),"")
 
 
 def decode_title(pixels, point):
@@ -82,18 +132,14 @@ def decode_title(pixels, point):
     # nominal center first, then a small local search. This also handles
     # centered short titles such as "Bug Buzz" without matching a neighboring
     # card (the adjacent slot is more than a card width away).
-    offsets=[(0,0)]+[(dx,dy) for dy in range(-3,4) for dx in range(-8,9)
-                      if dx or dy]
-    for dx,dy in offsets:
-        cx,cy=x+dx,y+dy
-        patch = pixels[cy-14:cy+4, cx-WIDTH//2:cx+WIDTH//2+1, :3]
-        if patch.shape != (HEIGHT, WIDTH, 3):
-            continue
-        # The native partner panel can be BGRX. Both layouts have a pale fill
-        # surrounded by dark outlines against a green card background.
-        a, green, b = patch.transpose(2, 0, 1)
-        ink = (green >= 237) & (np.maximum(a, b) >= 240) & (np.minimum(a, b) >= 200)
-        title=_decode(np.packbits(ink).tobytes())
-        if title:
-            return title
-    return ""
+    radius=WIDTH//2+8
+    patch=pixels[y-17:y+7,x-radius:x+radius+1,:3]
+    full=patch.shape==(HEIGHT+6,WIDTH+16,3)
+    if not full:
+        patch=pixels[y-14:y+4,x-WIDTH//2:x+WIDTH//2+1,:3]
+        if patch.shape!=(HEIGHT,WIDTH,3):
+            return ""
+    # RGB and native partner BGRX share the same green channel.
+    a,green,b=patch.transpose(2,0,1)
+    ink=(green>=237)&(np.maximum(a,b)>=240)&(np.minimum(a,b)>=200)
+    return (_scan if full else _decode)(np.packbits(ink).tobytes())

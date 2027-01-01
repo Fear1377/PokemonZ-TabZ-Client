@@ -8,7 +8,30 @@ class ManualIntervention(Exception):
     """The decision belongs to a frame from before the player's latest input."""
 
 
+class Held(ManualIntervention):
+    """A click was held back although nobody took over. The message says why."""
+
+
+class ClockAtZero(Held):
+    """The turn's clock ran out just before the click. Nobody took over, so the fight goes on as it is."""
+
+
 MANUAL_RECEIPT = {"code": "manual_input"}
+CLOCK_RECEIPT = {"code": "clock_zero"}
+HELD_RECEIPT = {"code": "held"}
+
+
+def receipt(stop):
+    """What the host sends for a refused action, with the reason, so a log shows which check refused it."""
+    base = CLOCK_RECEIPT if isinstance(stop, ClockAtZero) else HELD_RECEIPT if isinstance(stop, Held) else MANUAL_RECEIPT
+    return dict(base, why=str(stop))
+
+
+def refusal(answer):
+    """The exception a receipt stands for, or None for any other answer."""
+    kinds = {r["code"]: kind for r, kind in ((CLOCK_RECEIPT, ClockAtZero), (HELD_RECEIPT, Held), (MANUAL_RECEIPT, ManualIntervention))}
+    kind = kinds.get(answer.get("code")) if isinstance(answer, dict) else None
+    return kind(answer.get("why", "")) if kind else None
 
 
 class ControlPriority:
@@ -46,7 +69,7 @@ class ControlPriority:
         with self._state:
             observed = getattr(self._thread, "generation", 0)
             if self._pending or observed != self._generation or time.monotonic() < self._until:
-                raise ManualIntervention()
+                raise ManualIntervention("the game was used by hand")
 
     def automatic(self, action, *args):
         with self._action:

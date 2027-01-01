@@ -51,6 +51,9 @@ class TestStartup {
                       const color = c => document.body.style.background = c;
                       n.onfocus = () => color('#014488');
                       n.oninput = () => color(n.value === 'demo' ? '#024488' : '#444444');
+                      n.onkeydown = e => {
+                        if(e.key === 'Tab' && e.shiftKey) { e.preventDefault(); color('#054488'); }
+                      };
                       p.onfocus = () => color('#034488');
                       p.oninput = () => color(p.value === 'A7!' ? '#044488' : '#444444');
                       document.forms[0].onsubmit = e => {
@@ -85,6 +88,19 @@ def compile_fixture(folder):
 
 class GameWebView(unittest.TestCase):
     def test_startup_form_through_game_job_and_frame_relay(self):
+        # Windows adds the modifier keys of the real keyboard to every key. While somebody held one in another program, typed letters
+        # went missing (2026-12-27). So the whole form is tried again, and every failed try is printed: a real defect fails all six.
+        for left in range(5, -1, -1):
+            try:
+                return self.fill_in_the_form()
+            except AssertionError as error:
+                if not left:
+                    raise
+                print("startup form failed, trying again:", error, flush=True)
+                self.doCleanups()
+                time.sleep(2)
+
+    def fill_in_the_form(self):
         game_port.verify()
         temp = tempfile.TemporaryDirectory()
         folder = Path(temp.name)
@@ -102,11 +118,12 @@ class GameWebView(unittest.TestCase):
         self.addCleanup(cleanup)
         exe = compile_fixture(folder)
         port = game_port.Port("Local\\TabZView_" + uuid.uuid4().hex, exe, lambda *a, **k: None)
+        port.prepare_address = False      # a stand-in, so the real launcher's settings stay as they are
         self.addCleanup(port.close)
         port.open()
         page = port.surface.page
 
-        def expect(color, stage, timeout=4):
+        def expect(color, stage, timeout=4, other=None):
             # Read the displayed frame, never the DOM or the user's screen.
             until = time.monotonic() + timeout
             pixel = None
@@ -117,8 +134,8 @@ class GameWebView(unittest.TestCase):
                 if seq and not seq % 2 and (w, h, token) == (700, 550, port.token):
                     offset = game_port.HEADER + 4 * (w * 275 + 620)
                     pixel = page[offset:offset + 3][::-1].hex()
-                    if pixel == color and struct.unpack_from("<I", page)[0] == seq:
-                        return
+                    if pixel in (color, other) and struct.unpack_from("<I", page)[0] == seq:
+                        return pixel
                 time.sleep(.04)
             self.fail(f"{stage} expected #{color}, saw {pixel}")
 
@@ -143,7 +160,12 @@ class GameWebView(unittest.TestCase):
         type_text("o")
         expect("024488", "name entry")
         press(9)  # Tab to the next field.
-        expect("034488", "password focus")
+        # Shift held on the real keyboard would turn Tab around, and it stayed held for a minute (2026-12-27, three builds). The page
+        # reports exactly that, and only then is the field clicked instead.
+        if expect("034488", "password focus", other="054488") == "054488":
+            print("Shift is held on the real keyboard: Tab arrived, clicking the next field", flush=True)
+            click(198)
+            expect("034488", "password focus by click")
         type_text("A7!")
         expect("044488", "password entry")
         click(308)

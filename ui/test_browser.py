@@ -66,7 +66,7 @@ class Bridge(unittest.TestCase):
             self.c.command(cmd)
             create.assert_called_once_with([1,2])
             create.return_value.start.assert_called_once_with(
-                ['--mode','level','--one-fight','--area','meadow'],False,False)
+                ['--mode','level','--one-fight','--area','meadow'],False,False,False,False)
 
     def test_password_tooltip_and_shadow_are_never_interactive(self):
         import game_port

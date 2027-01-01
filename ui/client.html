@@ -79,7 +79,7 @@ select,input[type=number]{width:100%;height:39px;padding:0 9px;font-weight:500}
 .switch[aria-checked=true] .track:before{transform:translateX(15px);background:#132e29}
 .switch[aria-checked=true] small{color:var(--mint)}
 .controls h2{margin-bottom:5px}
-#record{margin-top:7px}
+#record,#evolve,#bosses{margin-top:7px}
 #status{font-weight:600;color:var(--mint);font-size:13px}
 .actions{gap:7px;margin-top:13px}
 .actions button{flex:1;padding:0 7px;height:41px}
@@ -143,6 +143,8 @@ body.signin .shell{padding-bottom:4px;padding-top:4px}
 <div id="fields"></div>
 <p id="hint"></p>
 <button class="switch" role="switch" aria-checked="false" id="record"><span class="fill">Record run</span><span class="track"></span></button>
+<button class="switch" role="switch" aria-checked="false" id="evolve" title="Off: the trainer pauses and leaves the choice to you."><span class="fill">Evolve when offered</span><span class="track"></span></button>
+<button class="switch" role="switch" aria-checked="false" id="bosses" title="Off: the trainer declines quests against a boss and keeps training."><span class="fill">Accept boss quests</span><span class="track"></span></button>
 </div>
 <div class="section controls">
 <h2>Input locks</h2>
@@ -230,13 +232,13 @@ function action(id){
 }
 function toggle(id,on){
   $(id).setAttribute('aria-checked',String(on));
-  if(id!='record')$(id).querySelector('small').textContent=on?'Locked':'Allowed';
+  if(!['record','evolve','bosses'].includes(id))$(id).querySelector('small').textContent=on?'Locked':'Allowed';
 }
 const on=id=>$(id).getAttribute('aria-checked')==='true';
 function build(c){
   config=c;
   $('fields').replaceChildren();
-  toggle('record',!!c.record);
+  toggle('record',!!c.record);toggle('evolve',!!c.evolve);toggle('bosses',!!c.bosses);
   if(c.recovery)log('Paused','Dashboard restored. Confirm your current unit, then press Resume.');
   fields=[Object.keys(c.modes),c.areas,null,c.species,c.roles,c.quests,c.quests].map((vals,i)=>{
     const field=document.createElement(vals?'select':'input');
@@ -277,7 +279,7 @@ function paint(){
   $('start').textContent=state.paused?'Resume':'Start';
   $('pause').disabled=!state.active||state.stopping;
   $('miniStop').disabled=$('stop').disabled=!(state.active||state.paused||state.auto);
-  $('record').disabled=!!state.active;fields.forEach(el=>el.disabled=!!state.active);
+  $('record').disabled=$('evolve').disabled=$('bosses').disabled=!!state.active;fields.forEach(el=>el.disabled=!!state.active);
   for(const id of ['mouse','keys'])toggle(id,!!state[id]);
 }
 function log(time,text){
@@ -308,13 +310,13 @@ $('closeNews').onclick=()=>send('closeNews',{token:dock.newsToken});
 $('routes').onclick=()=>view(true);
 $('play').onclick=()=>view();
 $('compact').onclick=()=>view(false,!controls);
-const settings=()=>send('settings',{values:fields.map(el=>el.value),record:on('record')});
+const settings=()=>send('settings',{values:fields.map(el=>el.value),record:on('record'),evolve:on('evolve'),bosses:on('bosses')});
 $('fields').addEventListener('change',settings);
-$('record').onclick=()=>{toggle('record',!on('record'));settings();};
+for(const id of ['record','evolve','bosses'])$(id).onclick=()=>{toggle(id,!on(id));settings();};
 for(const id of ['keys','mouse'])$(id).onclick=()=>{
   toggle(id,!on(id));send('locks',{mouse:on('mouse'),keys:on('keys')});
 };
-$('start').onclick=()=>{view();send('start',{values:fields.map(el=>el.value),record:on('record')});};
+$('start').onclick=()=>{view();send('start',{values:fields.map(el=>el.value),record:on('record'),evolve:on('evolve'),bosses:on('bosses')});};
 for(const id of ['stop','pause'])$(id).onclick=()=>send(id);
 $('miniStop').onclick=()=>send('stop');
 window.addEventListener('keydown',e=>{

@@ -6,7 +6,8 @@ from pathlib import Path
 from hashlib import sha256
 import json
 
-from adaptive_combat import cast_lines, cooling_message, key, partner_hud
+from adaptive_combat import (cast_lines, cooling_message, key, partner_hud,
+                             projected_offsets, COMPLETE_ATTACK_SHAPES, VERIFIED_ATTACK_OFFSETS)
 from combat_identity import PlayerIdentity
 from lighting import daylight, familiar_overlays
 from live_scene import snapshot
@@ -15,6 +16,19 @@ from move_observer import Mask, SelectionStream, Watcher, panel_pixels
 from move_store import Store
 from scene_state import SceneTracker
 from turn_policy import changed_lines
+
+
+def independent_bounds(mid):
+    """Use exact replay shapes or declared source geometry, never a learned mask."""
+    if mid in COMPLETE_ATTACK_SHAPES:
+        return VERIFIED_ATTACK_OFFSETS[mid]
+    # Absorb has an explicit two-tile DM range and a matching measured diamond.
+    if mid=="absorb" and index().fact(mid,"range")==2:
+        return VERIFIED_ATTACK_OFFSETS[mid]
+    if (index().fact(mid,"range") and index().fact(mid,"shape") in ("Line","Diamond")
+            and mid not in VERIFIED_ATTACK_OFFSETS):
+        return projected_offsets(mid)
+    return frozenset()
 
 
 class PassiveMoves:
@@ -73,7 +87,8 @@ class PassiveMoves:
         log=frame.info.get("hud",{}).get("log",())
         slot=self.stream.read(s)
         receipt=result=None
-        if self.old_log is not None and self.prior_owner==s.owner and s.actor and self.old_log!=log:
+        owner=(s.epoch,s.generation,s.owner,s.actor.track_id) if s.actor else None
+        if self.old_log is not None and self.prior_owner==owner and owner and self.old_log!=log:
             ally=s.owner=="ally"
             caster=partner_hud(panel).get("name") if ally and panel else None
             fresh=list(changed_lines(self.old_log,log))
@@ -86,10 +101,10 @@ class PassiveMoves:
                 selected=next((c for c in cards if c.slot==self.watcher.active.slot),None)
                 if selected and cooling_message(fresh,selected):
                     result="blocked"
-        self.old_log,self.prior_owner=log,s.owner
+        self.old_log,self.prior_owner=log,owner
         mask=Mask.read(frame) if s.actor and cards else Mask(frozenset(),frozenset())
         self.watcher.update(s,mask,slot=slot,panel=panel_pixels(frame,s.owner,panel),
-                            receipt=receipt,result=result)
+                            receipt=receipt,result=result,bounds=independent_bounds)
         mid=self.watcher.move_id
         message=" · ".join(filter(None,(s.owner,mid,self.watcher.status if mid else None,s.hold)))
         return dict(actor_confirmed=bool(s.actor and not s.hold),actor_role=s.owner,move_id=mid,

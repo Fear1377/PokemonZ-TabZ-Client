@@ -63,6 +63,50 @@ class InputTest(unittest.TestCase):
                 for name in host.MANUAL_ACTIONS:
                     self.assertEqual(self.dashboard.blocked(name), keyboard if name == "manual_move" else mouse)
 
+    def test_route_keys_stop_when_the_arena_opens(self):
+        from PIL import Image
+        with Image.open(Path(__file__).with_name("turn.png")) as image:
+            fight = image.convert("RGBA").tobytes("raw", "BGRA")
+        field = bytes(len(fight))
+        self.host.protect_actions = True
+        self.host.zero = False
+        self.host.input_priority.observe()
+        with patch.object(self.host, "map_control", return_value=self.board), \
+                patch.object(self.host, "external_capture", return_value=False), \
+                patch.object(self.host, "op_snap", side_effect=[field, fight, fight]), \
+                patch.object(p, "post", return_value=True) as post:
+            self.assertTrue(self.host.op_move_tiles("Down", 3))
+        self.assertEqual([c.args[1] for c in post.call_args_list if c.args[1] == 0x100], [0x100])
+        self.assertFalse(self.host.walking)
+
+    def test_late_sign_of_life_sends_nothing_and_is_not_a_person(self):
+        import struct, threading
+        from control_priority import Held, refusal, receipt
+        def beat(age):
+            struct.pack_into("<I", self.guard._shared, 24, (guard._tick() - age) & 0xffffffff)
+        beat(0)
+        self.dashboard.check()
+        beat(3000)
+        timer = threading.Timer(.2, beat, (0,))
+        timer.start()
+        with self.assertRaises(Held) as late:
+            self.dashboard.check()
+        timer.join()
+        self.assertEqual(type(refusal(receipt(late.exception))), Held)
+        self.assertIsNone(refusal("The game is closed."))
+        self.dashboard.check()
+        # It never comes back, or the dashboard lets go while we wait: the client stops as before.
+        beat(3000)
+        with self.assertRaises(host.ManualIntervention) as gone:
+            self.dashboard.check(patience=.1)
+        self.assertNotIsInstance(gone.exception, Held)
+        timer = threading.Timer(.1, self.guard._release)
+        timer.start()
+        with self.assertRaises(host.ManualIntervention) as gone:
+            self.dashboard.check()
+        timer.join()
+        self.assertNotIsInstance(gone.exception, Held)
+
     def test_stop_rejects_both_devices(self):
         self.guard._release()
         self.guard.set_locked(False,False)

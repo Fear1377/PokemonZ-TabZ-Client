@@ -11,11 +11,28 @@ BEEDRILL = {
 }
 
 
+# Blue Nest Pass field captures. Use light and shadow colours together.
+# The general forest palette includes several bugs with similar brown outlines.
+PIDGEY = {"names":{"Pidgey":1},
+          "sig":[(200,128,88),(88,56,48),(160,96,88),(248,232,152),
+                 (224,184,96),(136,80,72),(112,72,48)]}
+
+
+# Native camera captures show the back sprite sometimes lacks the pale
+# belly. Keep the four independent body shades shared with its side view.
+HOOTHOOT = {"names":{"Hoothoot":1},
+            "sig":[(184,136,64),(88,48,56),(120,88,80),(200,160,120),(232,168,144)]}
+
+
 @lru_cache(maxsize=16)
 def bank(species):
     rows = fieldfoes.kinds()
     if not any(row["names"].get("Beedrill") for row in rows):
         rows.append(BEEDRILL)
+    if not any(row["names"].get("Pidgey") for row in rows):
+        rows.append(PIDGEY)
+    if not any(any(n.casefold()=="hoothoot" for n in row["names"]) for row in rows):
+        rows.append(HOOTHOOT)
     return [row for row in rows if row["names"] and
             (species is None or species in row["names"])]
 
@@ -46,7 +63,14 @@ def sprite_species(signature):
 
 
 def sightings(frame, species=None):
-    return [(kind, x, y) for kind,x,y,_ in fieldfoes.see(frame, bank(species))]
+    area=frame.info.get("hud",{}).get("map")
+    choices=bank(species)
+    if area=="Bug Bite Forest":
+        choices=[row for row in choices if not {"Pidgey","Hoothoot"}.intersection(row["names"])]
+    elif area=="Blue Nest Pass":
+        choices=[row for row in choices if any(n in row["names"] for n in
+                 ("Pidgey","Pidgeotto","Hoothoot","HootHoot","Starly","Butterfree","Chatot"))]
+    return [(kind, x, y) for kind,x,y,_ in fieldfoes.see(frame, choices)]
 
 
 def visible(frame, species):

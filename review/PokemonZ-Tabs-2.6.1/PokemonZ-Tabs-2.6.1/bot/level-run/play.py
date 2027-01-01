@@ -58,15 +58,18 @@ if TABS:
     def mp_label():
         for x,y,t in tabs_io.call('labels'):
             if abs(x-616)<4 and abs(y-548)<4 and t.strip().isdigit():return int(t)
+def part(im,x1,y1,x2,y2):
+    """Pixels of one area. Turning the whole picture into an array for a few rows of it costs far more."""
+    return np.asarray(im.crop((x1,y1,x2,y2))) if isinstance(im,Image.Image) else np.asarray(im)[y1:y2,x1:x2]
 def roster(im):
     if im.info.get('hud',{}).get('log'):return True   # the battle log is only there in a fight; the bars can be almost empty
-    z=np.asarray(im)[65:295,868:890,:];a=((z==[173,239,74]).all(2)|(z==[240,96,48]).all(2)).sum(1)>3
+    z=part(im,868,65,890,295);a=((z==[173,239,74]).all(2)|(z==[240,96,48]).all(2)).sum(1)>3
     runs=np.where(a & ~np.r_[False,a[:-1]])[0]
     if len(runs)>=2:return True
     if len(runs)==1:
         # Almost-empty opponents have fewer than four lit pixels. The fixed
         # six-button battle pad distinguishes them from the exploration scene.
-        pad=np.asarray(im)[328:378,2:65].astype('int16')
+        pad=part(im,2,328,65,378).astype('int16')
         if not hasattr(roster,'pad'):
             with Image.open(b.parent/'silent-play/target-immediate-before.png') as ref:
                 roster.pad=np.asarray(ref.convert('RGB'))[328:378,2:65].astype('int16')
@@ -79,7 +82,7 @@ def owns_turn(im):
     from game_view import processing
     if processing(im):
         return False
-    zone=np.asarray(im)[468:574,376:585]
+    zone=part(im,376,468,585,574)
     red,green,blue=np.moveaxis(zone,-1,0)
     if np.count_nonzero((red>216)&(green>216)&(blue>216))<=450:
         return False

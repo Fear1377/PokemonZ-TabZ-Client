@@ -1,5 +1,11 @@
 TabZ for Windows
 
+Beta 10 reads the journal at the start of Quest sequence and shows counters in the activity panel. Choose the first and last quest in story order. The supported chain runs from Little Rattie's Siblings through Pretty Birdy. Find a Pokémon also includes Pidgey and six forest species.
+
+Wave Rider (experimental) opts into the Lapras route after Pretty Birdy or resumes the quest in Coral Reef. The development run reached 2/4 Remoraid. Watch the journal and press F8 for manual control if progress stops. Delays above 200 ms still occur.
+
+When an enemy marker is unavailable, TabZ can walk toward a sighting and wait for battle. It checks team identity and the highlighted tile before attacking. A move that spends PP still needs a visible effect to count as a hit. If a learned move is outside the four equipped slots, choose which move to replace in the game.
+
 Open start-dashboard.cmd. TabZ uses the Microsoft Edge WebView2 Runtime, Python 3.11 or newer and BYOND on Windows x64. Use the full extracted Windows ZIP.
 
 Stop the old trainer and close earlier copies of TabZ and PokemonZ Tabs before upgrading. Always start this version with start-dashboard.cmd. The standalone PokemonZTabs.exe in the runtime folder bypasses isolation.

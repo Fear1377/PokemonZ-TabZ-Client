@@ -12,9 +12,10 @@ import time
 
 import numpy as np
 
+import eggs
 import nav
 import campaign_battle
-from campaign_state import STAGES, QuestState, completed_names
+from campaign_state import STAGES, QuestState, completed_names, journal_progress
 from training_options import QUEST_STAGES, quest_range
 from training_options import CAMPAIGN_MODES
 from control_priority import ManualIntervention
@@ -34,6 +35,9 @@ import recover
 import tabs_io
 import talk
 import world
+import fieldfoes
+
+BOSSES=("Beedrill","Vespiquen","Pidgeotto",fieldfoes.LARGE)     # nobody walks near one of these unasked
 
 B = Path(__file__).resolve().parent
 TOWN = "Tiny Pueblo"
@@ -135,6 +139,7 @@ class RunNav(nav.Nav):
         self.allow_ordinary_encounter=False
         self.avoid_encounters_to_heal=False
         self.transit_blocks={}
+        self.missed_contacts={}
 
     def run_cap(self):
         return 1 if self.survey_only or self.scene==FOREST else super().run_cap()
@@ -176,9 +181,24 @@ class RunNav(nav.Nav):
         self.paint(self.frame)
         return True
 
+    def field_picture(self, frame):
+        # Thin, vertical rain streaks dominate local contrast at night. De-rain
+        # only the atlas comparison. Preserve the capture for combat and HUD.
+        gray=np.asarray(frame.convert("L"),dtype=np.int16)[24:318,60:825]
+        mid=gray[:,1:-1]
+        streak=(mid-gray[:,2:]>18)&(mid-gray[:,:-2]>18)&(np.abs(gray[:,2:]-gray[:,:-2])<10)
+        aligned=streak[5:] & streak[:-5] & streak[2:-3]
+        if np.count_nonzero(aligned.sum(0)>12)>=12 and frame.size==(960,608):
+            from lighting import derain
+            frame=Image.fromarray(derain(np.asarray(frame)))
+        return super().field_picture(frame)
+
     def forest_match(self, frame):
-        if self.name != "main" or hud(frame,"map") != FOREST or not campaign_battle.field_is_clear(frame):
+        if self.name != "main" or hud(frame,"map") not in (FOREST,PASS) or not campaign_battle.field_is_clear(frame):
             return None
+        if hud(frame,"map")==PASS:
+            from forest_locator import locate_pass
+            return locate_pass(frame)
         from forest_locator import locate
         return locate(frame)
 
@@ -194,20 +214,47 @@ class RunNav(nav.Nav):
             frame = nav.Nav.rawlook(self)
             return frame, hud(frame, "map")
 
+        searches=0
+        crossing_began=time.monotonic()
         def locate(frame, area):
+            nonlocal searches
+            searches+=1
+            # The HUD changes during the camera scroll. Check the landing
+            # neighbourhood before paying for a full atlas correlation.
+            if predicted is not None and area==FOREST:
+                from forest_locator import confirm_step
+                quick=confirm_step(frame,self.pos,predicted)
+                if quick:
+                    return quick
             forest = self.forest_match(frame)
             if forest:
                 return forest
+            beach = self.kove_beach(frame,(predicted,self.pos)) if area==KOVE else None
+            if beach:
+                return .95,beach
             picture=self.field_picture(frame)
             if predicted is not None:
                 old=self.pos
                 try:
                     self.pos=predicted
-                    local=self.locate(3,picture)
+                    local=self.locate(1 if searches<4 else 3,picture)
                 finally:
                     self.pos=old
                 if confident(local) and self.labels.get(local[0][1],area)==area:
                     return local[0]
+                # Two live crossings at columns 14 and 15 landed on row 169.
+                # An obsolete atlas area tag must not trigger a global scan
+                # for that exact, strongly matched edge. The two-frame verifier
+                # still requires matching HUD and independently located tiles.
+                if (area==PASS and previous_area==FOREST and predicted in ((14,169),(15,169))
+                        and confident(local,.82,.12) and local[0][1]==predicted):
+                    return local[0]
+                if searches<4 or time.monotonic()-crossing_began<1.65:
+                    return None
+            if predicted is not None and area==PASS and previous_area==FOREST:
+                # Restrict this crossing to the local landing area. A full-map
+                # scan alone can take longer than the entire verification budget.
+                return None
             matches = self.find(picture)
             matches = [(score, tile) for score, tile in matches
                        if self.labels.get(tile) in (None, area)]
@@ -216,7 +263,7 @@ class RunNav(nav.Nav):
         verifier = TransitionVerifier(
             observe=observe, locate=locate, commit=self.commit, emit=self.emit
         )
-        result = verifier.verify(previous_area, expected_area=expected_area, timeout=timeout)
+        result = verifier.verify(previous_area, expected_area=expected_area, timeout=timeout,stable_frames=1)
         return result
 
     @cached_property
@@ -255,23 +302,53 @@ class RunNav(nav.Nav):
                    (other not in self.labels and other not in self.free and world.area(other)=="area")
                    for value,other in matches[1:])
 
+    def kove_beach(self, frame, around):
+        """The tile on the north beach of Karp Kove, where the saved pictures are one row off."""
+        if self.name!="main" or hud(frame,"map")!=KOVE:
+            return None
+        if not any(p and distance(p,(-45,225))<=14 for p in around):
+            return None
+        import coast
+        return coast.kove_tile(frame)
+
     def fix(self, expected=(), field=None, post_battle=False):
         started = time.monotonic()
         anchor = self.pos
         expected = tuple(dict.fromkeys(tuple(p) for p in expected if p is not None))
         repeats = Counter()
         tree_tile = None
+        if field is not None and expected and campaign_battle.field_is_clear(field):
+            # Try the last verified tile and its immediate neighbours first.
+            # Require a substantially stronger margin than the full fallback.
+            area=hud(field,"map")
+            if area in (TOWN,MEADOW,PASS) and self.name=="main":
+                candidate=expected[0]
+                try:
+                    self.pos=candidate
+                    local=self.locate(1,self.field_picture(field))
+                finally:
+                    self.pos=anchor
+                if (local and local[0][1]==candidate and confident(local,.89,.16)
+                        and self.labels.get(candidate,area)==area
+                        and world.area(candidate)=={TOWN:"Pueblito",MEADOW:"Plains1",PASS:"Plains2"}[area]):
+                    self.emit("position verified",tile=candidate,score=round(local[0][0],3),
+                              seconds=round(time.monotonic()-started,3),method="nearby")
+                    return self.commit(field,candidate)
         for attempt in range(4):
             frame = field if attempt==0 and field is not None else self.rawlook()
             if not campaign_battle.field_is_clear(frame):
                 tree_tile = None
                 time.sleep(.09)
                 continue
+            if beach:=self.kove_beach(frame,(anchor,*expected)):
+                self.emit("position verified",tile=beach,method="shore of Karp Kove",
+                          seconds=round(time.monotonic()-started,3))
+                return self.commit(frame,beach)
             forest = self.forest_match(frame)
             if forest:
                 score, tile = forest
                 if tree_tile == tile:
-                    self.emit("forest position verified from trees",tile=tile,score=round(score,3))
+                    self.emit("pass position verified from trees" if hud(frame,"map")==PASS else "forest position verified from trees",tile=tile,score=round(score,3))
                     return self.commit(frame,tile)
                 tree_tile = tile
                 time.sleep(.09)
@@ -283,9 +360,12 @@ class RunNav(nav.Nav):
             elif attempt<=1 and expected:
                 pic = self.field_picture(frame)
                 matches = []
-                for p in expected[:3]:
-                    self.pos = p
-                    matches.extend(self.locate(4 if post_battle else 2,pic))
+                try:
+                    for p in expected[:3]:
+                        self.pos = p
+                        matches.extend(self.locate(4 if post_battle else 2,pic))
+                finally:
+                    self.pos=anchor
                 scores = {}
                 for score,tile in matches:
                     scores[tile]=max(score,scores.get(tile,0))
@@ -342,14 +422,21 @@ class RunNav(nav.Nav):
         self.sighting_frame = self.frame
         area = hud(self.frame,"map")
         if area in (MEADOW,KOVE):
-            detected = karp_vision.read(self.frame)
+            from lighting import normalize
+            decoded=normalize(self.frame)
+            detected = karp_vision.field_read(decoded,area)
+            if not detected["wild"] and not detected["rats"] and not np.array_equal(decoded,self.frame):
+                detected=karp_vision.field_read(self.frame,area)
             rows = [("Rattata",f["x"],f["y"]+15) for f in detected["rats"]]
             rows += [(f["kind"],f["x"],f["y"]+15) for f in detected["wild"]
                      if f["kind"]!="wild_rattata"]
         elif area in (FOREST,PASS):
-            rows = sightings(self.frame)
+            rows = sightings(self.frame)+fieldfoes.large(self.frame)
         else:
             rows = []
+        # The overworld camera follows our own actor at the origin, including
+        # when playing as a species which also spawns here.
+        rows=[row for row in rows if relative(*row[1:])!=(0,0)]
         self.recent_sightings = rows
         return rows
 
@@ -359,7 +446,7 @@ class RunNav(nav.Nav):
             if name==self.species:
                 continue
             dr,du=relative(x,y)
-            radius=4 if name in ("Beedrill","Vespiquen","Pidgeotto") else 1
+            radius=4 if name in BOSSES else 1
             out.extend((self.pos[0]+dr+a,self.pos[1]+du+b)
                        for a in range(-radius,radius+1) for b in range(-radius,radius+1)
                        if abs(a)+abs(b)<=radius)
@@ -370,20 +457,42 @@ class RunNav(nav.Nav):
                                if abs(dx)+abs(dy)<=4)
         return out
 
+    BERTH=4
+    kept_away={}               # when a boss was last named in the log
+    strong=False               # far above everybody here: only a boss keeps us from somebody we want
+    berth=BERTH                # tiles kept free around a boss. A way that stays shut may be passed closer
+
     def transit_hazards(self):
         """Keep away from bosses even when ordinary encounters are allowed.
 
         If a boss moved into range, allow only tiles farther from its center.
         """
         centers=set()
+        owls=set()
+        owl_tiles=set()
         for name,x,y in self.known_sightings():
-            if name in ("Beedrill","Vespiquen","Pidgeotto") and name!=self.species:
+            if (self.scene==PASS and name.casefold()=="hoothoot" and self.species!="Hoothoot" and not self.strong):
+                # Avoid Hoothoot contact while approaching a moving Pidgey.
+                # Always leave a way out when the owl moves into our path.
+                dx,dy=relative(x,y)
+                tile=self.pos[0]+dx,self.pos[1]+dy
+                if self.species is None and not self.avoid_encounters_to_heal:
+                    # Keep the owl's tile blocked on a through journey.
+                    # Its two-step buffer can seal the entire Pass entrance.
+                    owl_tiles.add(tile)
+                    continue
+                owls.add(tile)
+                continue
+            if name in BOSSES and name!=self.species:
                 dx,dy=relative(x,y)
                 centers.add((self.pos[0]+dx,self.pos[1]+dy))
+                if time.monotonic()>=self.kept_away.get(name,0) and getattr(self,'emit',None):
+                    self.kept_away={**self.kept_away,name:time.monotonic()+20}
+                    self.emit("keeping away",creature=name,tile=(self.pos[0]+dx,self.pos[1]+dy),here=self.pos)
         centers.update(tile for tile,expiry in self.patrol_hazards.items() if expiry>time.time())
-        hazards=set()
-        for center in centers:
-            radius=min(4,distance(self.pos,center))
+        hazards=owl_tiles
+        for center in centers|owls:
+            radius=min(self.berth if center in centers else 2,distance(self.pos,center))
             hazards.update((center[0]+dx,center[1]+dy) for dx in range(-radius,radius+1)
                            for dy in range(-radius,radius+1) if abs(dx)+abs(dy)<=radius)
         return hazards
@@ -401,6 +510,10 @@ class RunNav(nav.Nav):
             self.emit("post-fight first command",seconds=round(time.monotonic()-moving_after,3))
             self.first_input_logged=True
         old=self.pos
+        if nav.Nav.first_press_lost:
+            beyond=old[0]+(n+1)*nav.STEP[key][0],old[1]+(n+1)*nav.STEP[key][1]
+            if world.area(beyond)!=world.area(old) or not self.clear([beyond]):
+                nav.Nav.first_press_lost=False          # one tile too many would be worse than one too few
         self._walking_area=self.scene
         try:
             moved=super().step(key,n,again)
@@ -429,7 +542,7 @@ class RunNav(nav.Nav):
         origin=self.pos
         started=time.monotonic()
         ok=None
-        if self.name=="main" and not self.survey_only and self.scene in world_routing.TRANSIT_AREAS:
+        if self.name=="main" and not self.survey_only and world_routing.on_mainland(self):
             ok=world_routing.follow(self,goal,near,seconds,until,radius)
         remaining=seconds-(time.monotonic()-started)
         if ok is not True and remaining>0:
@@ -447,6 +560,8 @@ class RunNav(nav.Nav):
     def target(self, species):
         rows = self.known_sightings()
         options = []
+        now=time.monotonic()
+        self.missed_contacts={k:v for k,v in self.missed_contacts.items() if v>now}
         for name,x,y in rows:
             if name.casefold()!=species.casefold():
                 continue
@@ -455,28 +570,45 @@ class RunNav(nav.Nav):
             if not 0<gap<=(10 if species=="Beedrill" else 7):
                 continue
             tile = self.pos[0]+dr, self.pos[1]+du
+            if (species,tile) in self.missed_contacts:
+                continue
             if species=="Rattata" and (self.scene!=MEADOW or tile[1]>26):
                 continue
             if species=="Weedle" and self.scene==FOREST and tile[1]>97:
                 continue
-            if species=="Beedrill":
+            if self.strong:
+                company = [other for other,cx,cy in rows if other!=species and other in BOSSES
+                           and abs(cx-x)+2*abs(cy-y)<=170]
+            elif species=="Beedrill":
                 company=[other for other,cx,cy in rows if other=="Vespiquen"
                          and distance((dr,du),relative(cx,cy))<=6]
-            elif species in ("Pidgey","magikarp","feebas"):
+            elif species=="Pidgey":
+                company=[other for other,cx,cy in rows if other.casefold()=="hoothoot"
+                         and distance((dr,du),relative(cx,cy))<=2]
+            elif species in ("magikarp","feebas"):
                 company = []
             elif species in ROUTE_HUNTS:
                 # Same-species packs can credit more than one kill. Leave a
                 # wider berth for nearby bosses on a regular quest patrol.
                 company = [other for other,cx,cy in rows if other!=species and
-                           abs(cx-x)+2*abs(cy-y)<=(170 if other in ("Beedrill","Vespiquen") else 70)]
+                           abs(cx-x)+2*abs(cy-y)<=(170 if other in ("Beedrill","Vespiquen",fieldfoes.LARGE) else 70)]
             else:
                 company = [other for other,cx,cy in rows if
                            20<abs(cx-x)+2*abs(cy-y)<128]
             if company:
                 continue
             pack = sum(name==species and 20<abs(cx-x)+2*abs(cy-y)<128 for name,cx,cy in rows)
-            options.append((-pack if species in ROUTE_HUNTS else 0,gap,x,y,tile))
-        return min(options, default=None)
+            steps=gap
+            if self.name=="main" and self.scene in world_routing.TRANSIT_AREAS:
+                trail=world_routing.route(self.pos,tile,near=1,
+                    blocked=world_routing.blocked_edges(self,now),hazards=self.transit_hazards(),
+                    occupied=self.transit_occupants(),verified_origin=True,radius=gap+4)
+                if not trail:
+                    continue
+                steps=len(trail)-1
+            # Prefer a reachable, short approach. A small pack breaks ties.
+            options.append((steps,-pack if species in ROUTE_HUNTS else 0,gap,x,y,tile))
+        return min(options)[1:] if options else None
 
 
 class Campaign:
@@ -497,13 +629,23 @@ class Campaign:
         self.boss_route_index=None
         self.last_beedrill_approach=None
         self.quest_patrols={}
+        eggs.listen(self.event,self.directory)
 
-    def event(self, event, **details):
-        row = dict(event=event,at=time.time(),**details)
+    def event(self, event, /, **details):
+        if event=="battle result":
+            nav.Nav.first_press_lost=True
+        row = dict(event=event,at=time.time())
+        # A field with the name of one of ours keeps its value under another name. Writing an event must never end a fight.
+        row.update((name+"_" if name in row else name,value) for name,value in details.items())
         if self.stage:
             row["quest"]=self.stage.name
         with (self.directory/"events.jsonl").open("a",encoding="utf8") as f:
             f.write(json.dumps(row, default=str)+"\n")
+        if event=="world route batch" and self.state and self.path.frame is not None:
+            # Save the observed tile rather than a requested destination. An
+            # interrupted long crossing should not search from the previous town.
+            if self.state.tile!=list(self.path.pos):
+                self.checkpoint()
 
     def status(self, text):
         print(text,flush=True)
@@ -517,6 +659,8 @@ class Campaign:
     def prompt(self):
         text,buttons=talk.dialog()
         text=text or ""
+        if not buttons:
+            self.previous_dialog=None
         if "evolv" in text.casefold() and any(word in text.casefold() for word in ("budew","roselia","your pokémon","your pokemon")):
             for choice in ("Yes","Ok"):
                 if choice in buttons and (text,choice)!=self.previous_dialog:
@@ -532,7 +676,8 @@ class Campaign:
             file=self.directory/(name+".json")
             state=QuestState.load(file,stage)
             if state.phase in ("hunt","turn-in") and state.tile:
-                self.stage,self.state,self.checkpoint_path=stage,state,file
+                # A window handle can be reused by a different character.
+                # This is a localization hint only until we see their journal.
                 return state.tile
         return None
 
@@ -553,16 +698,35 @@ class Campaign:
                 self.path.pos=anchor
         if play.roster(frame):
             self.battle(frame)
+            # resolve_battle already confirmed the field and registered it.
+            # A second atlas search costs several seconds after a hot restart.
+            if (self.path is self.main and self.path.frame is not None
+                    and self.path.scene in (TOWN,MEADOW,FOREST,PASS)
+                    and self.path.last_field_at is not None):
+                return
             frame=fast_io._raw_snap()
         elif area==TOWN:
             words,buttons=self.prompt()
-            if "all done! be safe from now on!" in " ".join(words.casefold().split()) and "Ok" in buttons:
-                if play.press_button("Ok"):
-                    self.last_combat_health=1.0
-                    frame=fast_io._raw_snap()
-            elif self.acknowledge_heal(words,buttons):
-                frame=fast_io._raw_snap()
+            if " ".join((words or "").casefold().split()) in recover.HEALED:
+                frame=self.settle_healer(frame)
         if hud(frame,"map")==KOVE:
+            # Both beaches use the same HUD. Confirm the northern landing
+            # against the mainland image before taking its distinct exit.
+            hint=tuple(saved_anchor) if saved_anchor else self.main.pos
+            if (-49<=hint[0]<=-37 and 223<=hint[1]<=226 and world.area(hint)=="Beach"):
+                old=self.main.pos
+                try:
+                    self.main.pos=hint
+                    choices=self.main.locate(2,self.main.field_picture(frame))
+                finally:
+                    self.main.pos=old
+                if (confident(choices,.83,.13) and world.area(choices[0][1])=="Beach"
+                        and 223<=choices[0][1][1]<=226):
+                    self.path=self.main
+                    self.path.commit(frame,choices[0][1])
+                    if world_routing.on_mainland(self.path):
+                        self.event("north shore verified",tile=self.path.pos)
+                        return
             self.path=RunNav("kove",self.event)
             self.path.fix(((0,0),(-11,26)),frame)
             try:
@@ -583,11 +747,35 @@ class Campaign:
                 raise Retry("The recorded Karp Kove exit could not be reached.")
         self.path=self.main
         anchor=self.state.tile if self.state else saved_anchor
-        self.path.fix((anchor,(-34,-33),(3,2)),frame,post_battle=saved_anchor is not None)
+        expected=(anchor,(-34,-33),(3,2))
+        if hud(frame,"map")==TOWN:
+            expected=((3,-2),(0,0),(15,-1))
+            if anchor and world.area(tuple(anchor))=="Pueblito":
+                expected=(anchor,*expected)
+        self.path.fix(expected,frame,post_battle=saved_anchor is not None)
+
+    in_battle=False
+    recent=None                # the journal pages read last, and when. A fight may change them.
+
+    def just_read(self, completed=False, within=12):
+        """The page read a moment ago, while nothing happened that could change it. Each read takes about two seconds,
+        and she stands among wild creatures meanwhile."""
+        at,rows=(self.recent or {}).get(completed,(0,None))
+        return rows if rows is not None and time.monotonic()-at<within else self.read(completed)
 
     def read(self, completed=False):
         started=time.monotonic()
+        if not self.in_battle and play.roster(fast_io._raw_snap()):
+            # Trying the journal first took 3.4 s of an open turn at 17:29:55 on 2026-12-26, and the turn ran out with a card open.
+            self.event("a fight was already going on")
+            self.battle()
         rows=quest.read(completed)
+        if rows is None and not self.in_battle and play.roster(fast_io._raw_snap()):
+            # A fight can begin while the journal opens. On 2026-12-23 at 11:29 and 11:30 that ended the run.
+            self.event("a fight began while the journal was read")
+            self.battle()
+            rows=quest.read(completed)
+        self.recent={**(self.recent or {}),completed:(time.monotonic(),rows)}
         self.event("journal",completed=completed,readable=rows is not None,
                    seconds=round(time.monotonic()-started,3),pages=rows)
         if not completed and rows is not None:
@@ -597,18 +785,36 @@ class Campaign:
                 patrol = self.quest_patrols.get(self.stage.species)
                 if patrol is not None:
                     patrol.observe_credit(self.state.progress,self.journal_at)
-                self.event("quest progress",phase=self.state.phase,progress=self.state.progress)
+                self.event("quest progress",phase=self.state.phase,progress=self.state.progress,total=self.stage.total)
                 self.checkpoint()
         return rows
 
     def battle(self, frame=None):
+        from combat_runtime import CombatRecheck
+        self.recent=None
         for _ in range(8):
             try:
+                self.in_battle=True
                 return self.resolve_battle(frame)
+            except CombatRecheck as changed:
+                self.event("rechecking combat view",reason=str(changed))
+                frame=None
             except nav.Battle:
                 self.event("new encounter before field navigation")
                 frame=None
+            finally:
+                self.in_battle=False
         raise Retry("Eight consecutive encounters prevented field navigation.")
+
+    healing=False              # on the way to the healer, so that a fight there does not start another trip
+
+    def team_health(self):
+        import rainbow_lodge
+        return rainbow_lodge.watching(self)
+
+    def forget_wounds(self):
+        import rainbow_lodge
+        rainbow_lodge.keep([])
 
     def resolve_battle(self, frame=None):
         frame=frame if frame is not None else fast_io._raw_snap()
@@ -619,12 +825,13 @@ class Campaign:
         entering_health=player_health(frame,gauges)
         entering_level=level_badge.read(frame)["level"]
         damage_log=[]
-        def emit(event, **data):
+        bars=self.team_health()
+        def emit(event, /, **data):
             if "log" in data and isinstance(data["log"],list):
                 damage_log.extend(data["log"])
             if event=="scene" and data.get("health") is not None:
                 self.last_combat_health=data["health"]
-            self.event(event,**data)
+            bars(event,**data)                 # keeps the health of both of ours, and writes the event
         move_on_exit=None
         if target=="Beedrill" and area==FOREST and 13<=pos[0]<=22 and 97<=pos[1]<=101:
             nearby=(("Right",(pos[0]+1,pos[1])),("Up",(pos[0],pos[1]+1)))
@@ -662,13 +869,16 @@ class Campaign:
                    nearbyBoss="Vespiquen" if vespiquen else None)
         incidental_forest_fight=target=="Beedrill" and area==FOREST and not confirmed_target and not defeat
         needs_journal=self.state and self.state.phase=="hunt" and appeared!=KOVE and (
-            confirmed_target or target=="Rattata")
+            confirmed_target or target=="Rattata" or
+            (target in ("Weedle","Paras","Beedrill") and area==FOREST) or
+            (target=="Pidgey" and area==PASS))
         if needs_journal:
             self.pending_quest_journal=True
         early_journal=needs_journal and not defeat and field_frame.info.get("game_window_active")
         if early_journal:
             self.read()
         if defeat:
+            self.forget_wounds()
             self.last_combat_health=None
             self.boss_route_index=None
             self.last_beedrill_approach=None
@@ -676,9 +886,10 @@ class Campaign:
             if self.state:
                 self.state.loss(confirmed_target,level_badge.read(field_frame)["level"])
                 self.checkpoint()
-            words,buttons=self.prompt()
-            if "be safe from now on" in (words or "").casefold() and "Ok" in buttons:
-                play.press_button("Ok")
+            # The acknowledgement can arrive after the first field frame.
+            # Invalidate the pre-faint position even if the dialog never clears.
+            self.path.frame=None
+            field_frame=self.settle_healer(field_frame,after_defeat=True)
         if appeared!=KOVE and self.path.name=="kove":
             self.path=self.main
         if self.path.name=="main":
@@ -715,9 +926,48 @@ class Campaign:
         if not point:
             return False
         self.last_beedrill_approach=approach
-        self.event("engaging the visible Beedrill",tile=tile,point=point,fromTile=self.path.pos)
-        fast_io.click(*point)
-        return True
+        return self.engage_contact("Beedrill",sighting)
+
+    def engage_contact(self,species,sighting,again=False):
+        """Reacquire a quest encounter on its tile. Never click an unmarked sprite."""
+        from field_control import field_click
+        _,_,x,y,tile=sighting
+        navpath=self.path
+        start=navpath.pos
+        def points(frame):
+            if hud(frame,"map")!=navpath.scene or play.roster(frame):
+                return []
+            navpath.frame=frame
+            return [(x,y-14) for kind,x,y in navpath.known_sightings()
+                    if kind.casefold()==species.casefold()]
+        walk=[]
+        frame=navpath.frame
+        stopfile=os.environ.get("PZ_DASH_STOP")
+        def stopped():
+            return bool(stopfile and Path(stopfile).exists())
+        if field_click(frame,(x,y-14),points(frame),points,stopped,approach=walk.append):
+            self.event("confirmed wild marker",species=species,tile=tile)
+            return True
+        if walk and not stopped() and navpath.name=="main" and navpath.pos==start:
+            # Natural encounters start by walking. Use only a single legal
+            # step and rescan before following a moving target any farther.
+            trail=world_routing.route(start,tile,verified_origin=True,radius=5,
+                blocked=world_routing.blocked_edges(navpath,time.monotonic()),
+                occupied=navpath.transit_occupants(),hazards=navpath.transit_hazards())
+            if (trail and 1<len(trail)<=4 and world.area(trail[1])==world.area(start)
+                    and navpath.clear(trail[1:2])):
+                key,_=world_routing.movement_run(trail,1)
+                self.event("approaching field contact",species=species,tile=tile,direction=key)
+                try:
+                    if navpath.step(key,1):
+                        return True
+                except RuntimeError as error:
+                    if "lost track" not in str(error):
+                        raise
+                    navpath.fix((start,trail[1]))
+        if not again:
+            navpath.missed_contacts[species,tile]=time.monotonic()+3
+        return False
 
     def leave_encounter_tile(self, target_tile=None):
         origin=self.path.pos
@@ -749,18 +999,29 @@ class Campaign:
                 break
             started=time.monotonic()
             try:
-                return self.path.walk(goal,near,remaining,until,radius)
+                try:
+                    return self.path.walk(goal,near,remaining,until,radius)
+                except RuntimeError as error:
+                    if "lost track" not in str(error):
+                        raise
+                    # A wild encounter can start while reacquiring the map.
+                    # Keep both the walk and the recovery inside the battle guard.
+                    self.event("reacquiring route after camera drift",tile=self.path.pos,reason=str(error))
+                    self.path.fix((self.path.pos,))
+                    remaining-=time.monotonic()-started
             except nav.Battle:
                 remaining-=time.monotonic()-started
                 self.battle()
-                if self.state and (self.state.phase!=phase or self.hunt_needs_healing()):
+                if self.state is None and self.hunt_needs_healing():
+                    # A journey between quests. Hunts go home through their own planner below.
+                    self.heal_on_the_way()
+                    remaining=seconds
+                    continue
+                # An old patrol destination is invalid after a defeat. Re-enter
+                # the objective planner before issuing any further movement.
+                if self.state and (self.state.phase!=phase or self.hunt_needs_healing()
+                                   or (getattr(self.path,"scene",None)==TOWN and phase=="hunt")):
                     return False
-            except RuntimeError as error:
-                elapsed=time.monotonic()-started
-                if "lost track" not in str(error):
-                    raise
-                self.path.fix((self.path.pos,))
-                remaining-=elapsed
         return False
 
     def interact(self, ready):
@@ -830,6 +1091,36 @@ class Campaign:
                 break
             text,buttons=new
 
+    def settle_healer(self, frame, after_defeat=False):
+        """Hold movement until the specific respawn dialog has cleared."""
+        deadline=time.monotonic()+3.5
+        while True:
+            if hud(frame,"map")!=TOWN or play.roster(frame):
+                raise Retry("The respawn area changed during recovery.")
+            words,buttons=self.prompt()
+            if " ".join((words or "").casefold().split()) in recover.HEALED and buttons==["Ok"]:
+                if not self.acknowledge_heal(words,buttons):
+                    raise Retry("The healer acknowledgement did not clear.")
+                frame=fast_io._raw_snap()
+                if not recover.cleared(frame):
+                    raise Retry("The town field is not ready after healing.")
+                break
+            if time.monotonic()>=deadline:
+                # A manual acknowledgement may have already closed the prompt.
+                if after_defeat and not buttons and recover.cleared(frame) and hud(frame,"health",0)>=.99:
+                    break
+                raise Retry("No verified healer acknowledgement. Waiting in town.")
+            time.sleep(.10)
+            frame=fast_io._raw_snap()
+        # Commands blocked by a modal are not evidence of a real wall.
+        for table in (self.main.edge_cooldown,self.main.transit_blocks):
+            for edge in list(table):
+                if edge[0]==(0,0):
+                    del table[edge]
+        self.last_combat_health=1.0
+        self.forget_wounds()
+        return frame
+
     def acknowledge_heal(self, text, buttons, requested=False):
         words=" ".join((text or "").casefold().split())
         known_reply=words in recover.HEALED
@@ -841,10 +1132,18 @@ class Campaign:
         elif not play.press_button("Ok"):
             return False
         self.last_combat_health=1.0
+        self.forget_wounds()
         self.event("healed")
         return True
 
     def heal(self):
+        self.healing,self.path.avoid_encounters_to_heal=True,True
+        try:
+            return self.walk_to_healer()
+        finally:
+            self.healing=self.path.avoid_encounters_to_heal=False
+
+    def walk_to_healer(self):
         self.path.species=None
         if self.path.pos[1]>=48 and self.path.scene in (MEADOW,FOREST,PASS):
             self.follow_corridor(back=True)
@@ -869,9 +1168,24 @@ class Campaign:
         return bool(wait_for(lambda:self.acknowledge_heal(*self.prompt(),requested=True),7))
 
     def hunt_needs_healing(self, frame=None):
-        # Training/quest runs continue until the game knocks the party out;
-        # knockout already returns the player to the healer.
-        return False
+        """Whether one of ours is too hurt for another fight, on any walk on the mainland.
+
+        On 2026-12-23 at 08:21 the partner went into a fight against four with 22 of 60. The farther the healer is, the
+        more fights the way back costs, so the limit falls with the distance."""
+        import rainbow_lodge
+        if self.healing or self.path.name!="main":
+            return False
+        away=distance(self.path.pos,HEALER_TILE)
+        return rainbow_lodge.weak(48 if away<=60 else 36 if away<=130 else 24)
+
+    def heal_on_the_way(self):
+        import rainbow_lodge
+        self.event("hurt, going back to the healer",gauges=list(rainbow_lodge._gauges),tile=self.path.pos)
+        healed=self.heal()
+        if not healed:
+            self.event("healing on the way did not work",tile=self.path.pos)
+            self.forget_wounds()               # do not turn around for it again after every step
+        return healed
 
     def patrol(self, point, species):
         if self.path.frame is None:
@@ -894,23 +1208,32 @@ class Campaign:
             return
         _,gap,x,y,tile=beginning
         if gap>2:
-            self.travel(tile,1,16 if species=="Beedrill" else 9,
-                        radius=max(9,gap+3) if species=="Beedrill" else 9)
+            def reacquired(path):
+                current=path.target(species)
+                return current is None or current[1]<=2 or current[-1]!=tile
+            self.travel(tile,1,16 if species=="Beedrill" else 9,until=reacquired,
+                        radius=max(9,gap+3))
             if self.state.phase!="hunt" or self.hunt_needs_healing():
                 return
         try:
-            self.path.frame=nav.nav_day(self.path.rawlook())
-            now=self.path.target(species)
-            if now and now[1]<=2:
-                _,_,x,y,_=now
+            # They move while we step. At 17:22:03 on 2026-12-26 one missed step was enough to leave a Pidgey beside her and walk
+            # off to the next place, so a miss is followed by a fresh look and another step, three in all.
+            for misses in range(3):
+                self.path.frame=nav.nav_day(self.path.rawlook())
+                now=self.path.target(species)
+                if not now or now[1]>2:
+                    return
                 if species=="Beedrill":
                     if not self.engage_visible_beedrill(now):
                         self.leave_encounter_tile(now[-1])
                         return
-                else:
-                    fast_io.click(x,y-7)
+                elif not self.engage_contact(species,now,again=misses<2):
+                    if misses==2 or self.path.frame is None:
+                        return
+                    continue
                 time.sleep(.15)
                 self.path.frame=nav.nav_day(self.path.rawlook())
+                return
         except nav.Battle:
             self.battle()
 
@@ -1147,6 +1470,13 @@ class Campaign:
     def objective(self, attempts):
         self.failed_tiles={tile:until for tile,until in self.failed_tiles.items() if until>time.monotonic()}
         frame=self.path.rawlook()
+        if self.path.frame is None and not recover.applicable(frame):
+            # A failed boundary verification invalidated the last coordinates.
+            # Never step again from the old side of the transition.
+            self.path.fix((self.path.pos,),field=frame,post_battle=True)
+        if hud(frame,"map")==TOWN and recover.applicable(frame):
+            frame=self.settle_healer(frame)
+            self.path.fix(((0,0),self.path.pos),field=frame)
         if self.pending_quest_journal and self.read() is not None and self.state.phase!="hunt":
             return
         species=self.stage.species
@@ -1204,6 +1534,32 @@ class Campaign:
         if time.monotonic()-self.journal_at>=(20 if species in ROUTE_HUNTS else 10):
             self.read()
 
+    def completed_or_retry(self):
+        for _ in range(2):
+            done=completed_names(self.read(completed=True))
+            if done is not None:
+                return done
+        raise Retry("The completed quest journal could not be verified.")
+
+    def confirm_offer(self):
+        if self.state.accepted is None:
+            self.dialogue()
+        if self.state.phase!="offer":
+            return
+        # A button press can be acknowledged while the quest is never added.
+        # Retry only a freshly matched offer, never a blind repeated Yes.
+        checked=False
+        def active():
+            nonlocal checked
+            pages=self.read()
+            if pages is not None:
+                checked=True
+            return self.state.phase!="offer"
+        if not wait_for(active,3,.15):
+            if checked:
+                self.state.accepted=None
+            raise Retry("The expected quest did not appear in the active journal.")
+
     def run(self):
         self.status("Waiting for the Pokémon Z field.")
         # Stop only if the selected client never reaches a verifiable field screen.
@@ -1221,45 +1577,44 @@ class Campaign:
         self.stage=self.state=None
         self.path=self.main
         self.restore(self.load_active_stage(choices))
-        done=set()
-        if self.state and self.stage in choices:
-            for previous in choices[:choices.index(self.stage)]:
-                name=re.sub("[^a-z]+","-",previous.name.lower()).strip("-")
-                saved=QuestState.load(self.directory/(name+".json"),previous)
-                if saved.phase=="done" and saved.finished is not None:
-                    done.add(previous.name)
-        # A single-stage run already has a saved active checkpoint. Requiring
-        # the global Completed Quests page here makes transient journal OCR
-        # failures restart the whole runner even though the selected quest is
-        # active and can be verified from its own journal below.
-        active_single_stage=(len(choices)==1 and self.state is not None
-                             and self.state.phase in ("hunt","turn-in"))
-        if not done and not active_single_stage:
-            done=completed_names(self.read(completed=True))
-            if done is None:
-                raise Retry("The completed quest journal could not be verified.")
+        self.pending_quest_journal=False
+        self.quest_patrols.clear()
+        done=None
         for stage in choices:
             self.stage=stage
+            self.state=None
             self.checkpoint_path=self.directory/(re.sub("[^a-z]+","-",stage.name.lower()).strip("-")+".json")
-            self.state=QuestState.load(self.checkpoint_path,stage)
-            if stage.name in done:
+            if done is not None and stage.name in done:
                 continue
-            if self.state.phase=="done":
-                raise Retry("The launcher profile and the selected character's quest journal disagree.")
-            if self.read() is None and self.read() is None:
+            # A live counter is sufficient to resume an individual active quest.
+            # Never skip part of a range on the strength of cached JSON alone.
+            if len(choices)>1 and done is None:
+                done=self.completed_or_retry()
+                if stage.name in done:
+                    continue
+            pages=self.read()
+            if pages is None:
+                pages=self.read()
+            if pages is None:
                 raise Retry("The active quest journal could not be verified.")
+            count=journal_progress(pages,stage)
+            if count is None:
+                if done is None:
+                    done=self.completed_or_retry()
+                if stage.name in done:
+                    continue
+                if any(page.strip().splitlines()[:1]==[stage.name] for page in pages):
+                    raise Retry("The selected quest has an unreadable counter.")
+            self.state=QuestState.reconcile(QuestState.load(self.checkpoint_path,stage),stage,count)
+            self.event("quest synchronized",phase=self.state.phase,progress=self.state.progress,total=self.stage.total)
+            self.checkpoint()
             attempts=stalls=0
             while self.state.phase!="done":
                 start=self.path.pos,self.state.phase,self.state.progress
                 self.status(f"{stage.name} · {self.state.progress}/{stage.total} · {self.state.phase}")
                 try:
                     if self.state.phase=="offer":
-                        if self.state.accepted is None:
-                            self.dialogue()
-                        if self.state.phase=="offer":
-                            wait_for(lambda: self.read() and self.state.phase!="offer",3,.15)
-                        if self.state.phase=="offer":
-                            raise Retry("The expected quest did not appear in the active journal.")
+                        self.confirm_offer()
                     elif self.state.phase=="hunt":
                         self.objective(attempts)
                     else:
@@ -1282,6 +1637,11 @@ class Campaign:
                 self.checkpoint()
                 attempts+=1
                 stalls=stalls+1 if start==(self.path.pos,self.state.phase,self.state.progress) else 0
+                if stalls in (3,7):
+                    self.corridors.clear()
+                    self.boss_route_index=None
+                    self.restore(self.state.tile)
+                    self.read()
                 if stalls>=12:
                     raise Retry(f"{stage.name} stalled at {self.state.progress}/{stage.total}; checkpoint saved.")
         self.status("Quest run complete. Timings and checkpoints saved.")
@@ -1304,7 +1664,7 @@ class PidgeyTraining(Campaign):
         self.journal_at = time.monotonic()
         return []
 
-    def event(self, event, **details):
+    def event(self, event, /, **details):
         if event == "battle result":
             self.battle_result = details
         super().event(event, **details)
@@ -1346,6 +1706,8 @@ def main():
     parser.add_argument("--directory",type=Path,required=True)
     parser.add_argument("--quest-from",type=int)
     parser.add_argument("--quest-to",type=int)
+    parser.add_argument("--continue-story",action="store_true")
+    parser.add_argument("--survey-from",choices=("Snorlax","Lapras","Wailmer"))
     options=parser.parse_args()
     if options.mode == "pidgey":
         try:
@@ -1359,13 +1721,44 @@ def main():
         run.stage_range=quest_range(options.quest_from,options.quest_to)
         names=[stage.name for stage in STAGES[run.stage_range[0]:run.stage_range[1]+1]]
         run.event("quest range selected",quests=names)
+    if options.mode=="quests" and not play.roster(fast_io._raw_snap()):
+        from rainbow_lodge import close_leftover
+        close_leftover(run)
     attempt=0
     while attempt<3:
         try:
+            if (options.continue_story and options.mode=="quests" and run.stage_range[-1]==len(STAGES)-1
+                    and hud(fast_io._raw_snap(),"map") in ("Rainbow Lodge","Coral Reef","Raging Caelum")):
+                from rainbow_lodge import play_reef as reef_run
+                from training_options import EXIT_NEEDS_PLAYER
+                run.stage=run.state=None
+                if reef_run(run):
+                    return 0
+                if hud(fast_io._raw_snap(),"map") in (None,"Rainbow Lodge","Coral Reef","Raging Caelum"):
+                    return EXIT_NEEDS_PLAYER
+                run.event("going on outside the reef")
+            import coast
+            if (options.continue_story and options.mode=="quests" and run.stage_range[-1]==len(STAGES)-1
+                    and coast.here(hud(fast_io._raw_snap(),"map"))):
+                from training_options import EXIT_NEEDS_PLAYER
+                run.stage=run.state=None
+                coast.play(run)
+                return EXIT_NEEDS_PLAYER
+            if options.continue_story and options.mode=="quests":
+                import errand
+                if errand.here() and errand.play(run):
+                    from training_options import EXIT_NEEDS_PLAYER
+                    return EXIT_NEEDS_PLAYER
             run.run()
+            if options.continue_story and options.mode=="quests" and run.stage_range[-1]==len(STAGES)-1:
+                from progression9 import continue_chain
+                result=continue_chain(run,limit=20,survey_from=options.survey_from)
+                if result.reason not in ("Verified follow-up limit reached.","Verified Wave Rider in the completed journal."):
+                    from training_options import EXIT_NEEDS_PLAYER
+                    return EXIT_NEEDS_PLAYER
             return 0
-        except ManualIntervention:
-            run.event("reading world and journal after manual input")
+        except ManualIntervention as stop:
+            run.event("reading world and journal after manual input",reason=f"{type(stop).__name__}: {stop}")
             run.corridors.clear()
             run.boss_route_index=None
             continue
@@ -1379,6 +1772,10 @@ def main():
         except (RuntimeError,OSError,EOFError) as error:
             reason=str(error)
             run.event("paused",reason=reason)
+            if type(error).__name__=="SightLost":
+                from training_options import EXIT_NEEDS_PLAYER
+                run.status("The fights here cannot be read. Please have a look.")
+                return EXIT_NEEDS_PLAYER
             run.status(f"Quest runner paused: {reason}")
             return 2
         run.event("paused after repeated stalls")

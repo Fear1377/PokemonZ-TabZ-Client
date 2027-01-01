@@ -16,7 +16,14 @@ A=B/'atlas'; A.mkdir(exist_ok=True)
 STEP=dict(Right=(1,0),Left=(-1,0),Up=(0,1),Down=(0,-1))
 px=lambda r,u:(32*(r+u),16*(r-u))
 VIEW=(60,24,825,318)      # part of the picture that is only map
-nav_day=fast_io._daylight
+def nav_day(frame):
+    # The live field has no red/blue combat overlays. Retain the original
+    # weather correction, but skip the extra full-frame attack-color pass.
+    hud=frame.info.get('hud',{})
+    if not hud.get('log') and hud.get('map') in ('Tiny Pueblo','Mellow Meadow','Bug Bite Forest','Blue Nest Pass','Karp Kove'):
+        from lighting import daylight
+        return daylight(frame)
+    return fast_io._daylight(frame)
 class Battle(Exception): pass
 class Nav:
     def __init__(s,name='main',persist=True):
@@ -70,12 +77,25 @@ class Nav:
         return im
     @staticmethod
     def hold(n): return .13+(.5 if os.environ.get('PZ_CLIENT')=='tabs' else .17)*(n-1)
+    # The first key press after a fight moves nobody, whatever the map and also ten seconds later. From 2026-12-22 to 26 a walk of
+    # one tile right after a fight stayed where it was 179 of 183 times, and longer ones came out one tile short.
+    first_press_lost=False
     @staticmethod
-    def move_tiles(key, tiles):
+    def move_tiles(key, tiles, careful=False):
+        """Press an arrow key once for each tile, and once more for the first walk after a fight.
+
+        careful: one tile too many would do harm here, so the press is not repeated."""
+        lost,Nav.first_press_lost=Nav.first_press_lost,False
+        if lost and not careful:
+            if tiles<5:
+                tiles+=1
+            else:
+                Nav.move_tiles(key,1)
+                time.sleep(.075)
         if os.environ.get("PZ_CLIENT") != "tabs":
             fast_io.move(key, Nav.hold(tiles))
             return
-        if tiles>1 and tabs_io.try_move_tiles(key,tiles):
+        if tabs_io.try_move_tiles(key,tiles):
             return
         # Separate presses avoid the OS repeat burst during long field holds.
         for index in range(tiles):
@@ -86,27 +106,61 @@ class Nav:
     def gray(im): return np.asarray(im.convert('L'))
     def shift(s,a,b,near,span=2):
         """Tiles moved between two pictures, found by comparing them; (tiles, agreement)."""
-        x0,y0,x1,y1=VIEW; a=s.gray(a)[y0:y1,x0:x1].astype(np.int16); b=s.gray(b)[y0:y1,x0:x1].astype(np.int16); best=(-1,None); mid=np.median(a)
+        x0,y0,x1,y1=VIEW; a=s.gray(a)[y0:y1,x0:x1].astype(np.int16); b=s.gray(b)[y0:y1,x0:x1].astype(np.int16); best=(-1,None)
         h,w=a.shape
-        def agreement(dx,dy):
-            pa=a[max(0,dy):h+min(0,dy),max(0,dx):w+min(0,dx)]
-            pb=b[max(0,-dy):h+min(0,-dy),max(0,-dx):w+min(0,-dx)]
-            m=(np.abs(pa-mid)>14)|(np.abs(pb-mid)>14)
-            return (np.abs(pa-pb)<10)[m].mean() if m.sum()>400 else 0
+        # Saliency depends on the images, not the offset. Computing this once
+        # matters most during the 23 x 23 search after a delayed camera pan.
+        mid2=int(np.median(a)*2)
+        sal_a=np.abs(2*a-mid2)>28
+        sal_b=np.abs(2*b-mid2)>28
+        runner_up=-1.
+        s._strong_shift=False
+        def agreement(dx,dy,stride=1):
+            old=np.s_[max(0,dy):h+min(0,dy):stride,max(0,dx):w+min(0,dx):stride]
+            new=np.s_[max(0,-dy):h+min(0,-dy):stride,max(0,-dx):w+min(0,-dx):stride]
+            mask=sal_a[old]|sal_b[new]
+            count=np.count_nonzero(mask)
+            return np.count_nonzero(mask & (np.abs(a[old]-b[new])<10))/count if count*stride*stride>400 else 0
+        # Camera smoothing can leave the scenery a few pixels away from an
+        # exact isometric translation. Search along the requested axis only.
+        walking=(getattr(s,'scene',None)=='Bug Bite Forest' and isinstance(near,(list,tuple))
+                 and len(near)<=8 and near and near[0]==(0,0))
+        s._forest_texture=bool(walking and np.count_nonzero(sal_a)>5000)
+        s._scroll_pixels=0
         for dr,du in near:
             dx,dy=px(dr,du)
             if abs(dx)>w-150 or abs(dy)>h-90: continue
             tex=agreement(dx,dy)
-            if (getattr(s,'scene',None)=='Bug Bite Forest' and abs(dr)+abs(du)==1
-                    and tex < .85 and best[0] < .85):
-                # Some forest frames settle 2 pixels short or long along
-                # the same isometric axis. Never turn drift into a new tile.
-                for delta in (-1,1):
-                    candidate=agreement(dx+delta*(dx//16),dy+delta*(dy//16))
-                    if candidate>=.85:
-                        tex=candidate
-                        break
-            if tex>best[0]: best=(tex,(dr,du))
+            if walking and (dr or du) and tex < .85 and best[0] < .85:
+                sx,sy=(1 if dx>0 else -1),(1 if dy>0 else -1)
+                # A sparse ranking selects one offset for full verification.
+                # A partial pan never rounds up to the adjacent tile.
+                rank,vx,vy=max((agreement(dx+2*j*sx,dy+j*sy,5),dx+2*j*sx,dy+j*sy)
+                               for j in (-2,-1,1,2))
+                if rank>=.75:
+                    tex=max(tex,agreement(vx,vy))
+            if tex>best[0]:
+                runner_up=best[0]
+                best=(tex,(dr,du))
+            else:
+                runner_up=max(runner_up,tex)
+        # Never fast-accept a flat or repetitive grass patch. A unique match
+        # needs substantial terrain detail in both halves of the old view.
+        s._strong_shift=(best[0]>=.94 and best[0]-runner_up>=.12 and
+                         min(np.count_nonzero(sal_a[:,:w//2]),np.count_nonzero(sal_a[:,w//2:]))>=2500)
+        if (s._forest_texture and len(near)==4 and best[0]<.85 and
+                min(np.count_nonzero(sal_a[:,:w//2]),np.count_nonzero(sal_a[:,w//2:]))>=2500):
+            # A single forest step may animate for over a second. Look for
+            # actual intermediate camera translation along this one axis.
+            # This is motion evidence only, never a new tile or a map fix.
+            dx,dy=px(*near[1])
+            sx,sy=(1 if dx>0 else -1),(1 if dy>0 else -1)
+            offsets=[(agreement(sx*x,sy*y,8),x,y) for x in range(1,32)
+                     for y in range(x//2,(x+1)//2+1)]
+            rank,x,y=max(offsets)
+            other=max(q for q,i,j in offsets if abs(i-x)>=4)
+            if rank>.87 and rank-other>.12 and agreement(sx*x,sy*y)>.92:
+                s._scroll_pixels=x
         return best[1],best[0]
     def paint(s,im):
         x0,y0,x1,y1=VIEW; cx,cy=px(*s.pos); ox,oy=s.org[0]+cx-480,s.org[1]+cy-256
@@ -132,7 +186,12 @@ class Nav:
         """Find the current tile by comparing the screen with the map: [(agreement, tile)]."""
         n,m=pic or s.onscreen(); x0,y0,x1,y1=VIEW; h,w=n.shape; best=[]
         cx,cy=px(*s.pos); k=32*2*span+40; X0=max(0,s.org[0]+cx-480+x0-k); Y0=max(0,s.org[1]+cy-256+y0-k//2); c=s.canvas[Y0:Y0+h+k,X0:X0+w+2*k]
-        seen=c.any(2); g=s.detail((c@np.array([.299,.587,.114],np.float32)).astype(np.float32),seen)
+        seen=(c[:,:,0]|c[:,:,1]|c[:,:,2])!=0
+        g=s.detail(np.einsum("ijk,k->ij",c,np.array([.299,.587,.114],np.float32)),seen)
+        # Keep the original full-resolution masked correlation. Each patch
+        # shares its squared norms rather than rebuilding three images per tile.
+        reference_sq=g*g
+        observed_sq=n*n
         for r in range(s.pos[0]-span,s.pos[0]+span+1):
             for u in range(s.pos[1]-span,s.pos[1]+span+1):
                 cx,cy=px(r,u); X,Y=s.org[0]+cx-480+x0-X0,s.org[1]+cy-256+y0-Y0
@@ -140,13 +199,101 @@ class Nav:
                 a,q=g[Y:Y+h,X:X+w],seen[Y:Y+h,X:X+w]
                 if a.shape!=n.shape: continue
                 q=q&m
-                if q.mean()<.15: continue
-                b=np.where(q,n,0); best.append((float((a*b).sum()/np.sqrt((a*a*q).sum()*(b*b).sum()+1)),(r,u)))
+                if np.count_nonzero(q)<q.size*.15: continue
+                numerator=np.einsum('ij,ij,ij->',a,n,q)
+                left=np.einsum('ij,ij->',reference_sq[Y:Y+h,X:X+w],q)
+                right=np.einsum('ij,ij->',observed_sq,q)
+                best.append((float(numerator/np.sqrt(left*right+1)),(r,u)))
         best.sort(reverse=True); return best[:3]
+
+    def town_match(s,pic):
+        """Shortlist common town landings before an expensive atlas-wide search."""
+        if s.name!="main" or getattr(s,"scene",None) not in (None,"Tiny Pueblo"):
+            return []
+        old=s.pos
+        candidates=[]
+        try:
+            for tile in ((3,-2),(0,0),(0,-1),(3,2),(15,-1),(-5,1)):
+                s.pos=tile
+                candidates.extend(s.locate(0,pic))
+            candidates.sort(reverse=True)
+            if not candidates or candidates[0][0]<.83:
+                return []
+            # Include immediate neighbors and require an isolated match. This
+            # cannot lock onto a map marker based on its coordinate alone.
+            s.pos=candidates[0][1]
+            candidates.extend(s.locate(1,pic))
+            scores={}
+            for score,tile in candidates:
+                scores[tile]=max(scores.get(tile,-1),score)
+            result=sorted(((value,tile) for tile,value in scores.items()),reverse=True)
+            if len(result)>=2 and result[0][1]==s.pos and result[0][0]-result[1][0]>=.12:
+                return result[:3]
+            return []
+        finally:
+            s.pos=old
+
+    def survey_match(s,pic):
+        """Use sparse terrain differences to shortlist surveyed tiles only.
+
+        Ranking never commits a position. Require a full-resolution local match
+        and an isolated runner-up, or defer to the original global search.
+        """
+        if s.name!="main" or not s.free:
+            return []
+        field,mask=pic
+        # Samples avoid the camera anchor. Differences suppress day/night
+        # brightness shifts and keep the lookup below a full-map FFT.
+        y,x=np.mgrid[11:281:21,13:743:29].reshape(2,-1)
+        keep=mask[y,x]&mask[y,x+6]
+        y,x=y[keep],x[keep]
+        observed=field[y,x]-field[y,x+6]
+        if np.count_nonzero(np.abs(observed)>5)<15:
+            return []
+        tiles=np.array(sorted(s.free|s.labels.keys()),dtype=np.int32)
+        r,u=tiles.T
+        left=s.org[0]-480+VIEW[0]+32*(r+u)
+        top=s.org[1]-256+VIEW[1]+16*(r-u)
+        h,w=s.canvas.shape[:2]
+        legal=(left>=0)&(top>=0)&(left+VIEW[2]-VIEW[0]<=w)&(top+VIEW[3]-VIEW[1]<=h)
+        if np.count_nonzero(legal)<2:
+            return []
+        tiles=tiles[legal]
+        xx=left[legal,None]+x.astype(np.int32)
+        yy=top[legal,None]+y.astype(np.int32)
+        # The green channel is a cheap ranking signal, especially for leaves
+        # and grass. Full-resolution confirmation still uses all three channels.
+        before=s.canvas[yy,xx,1]
+        after=s.canvas[yy,xx+6,1]
+        seen=(before!=0)&(after!=0)
+        edges=np.subtract(before,after,dtype=np.float32)
+        edges[~seen]=0
+        norm=np.einsum("ij,ij->i",edges,edges)*np.einsum("ij,j->i",seen,observed*observed)
+        scores=np.einsum("ij,j->i",edges,observed)/np.sqrt(norm+1)
+        scores[np.count_nonzero(seen,axis=1)<len(x)*.55]=-1
+        first,second=np.argsort(scores)[-2:][::-1]
+        if scores[first]<.68 or scores[first]-scores[second]<.12:
+            return []
+        winner=tuple(map(int,tiles[first]))
+        old=s.pos
+        try:
+            s.pos=winner
+            hits=s.locate(1,pic)
+        finally:
+            s.pos=old
+        if (len(hits)>=2 and hits[0][1]==winner and hits[0][0]>=.81
+                and hits[0][0]-hits[1][0]>=.12):
+            return hits
+        return []
+
     def find(s,pic=None):
         """Search the whole map for the place on the screen."""
+        pic=s.onscreen() if pic is None else pic
+        nearby=s.survey_match(pic) or s.town_match(pic)
+        if nearby:
+            return nearby
         import sys; sys.path.append(str(B.parent/"guide-deps")); from scipy.signal import fftconvolve as fc
-        k=8; pic=s.onscreen() if pic is None else pic; now,m=pic; x0,y0,x1,y1=VIEW; w=(x1-x0)//k*k; h=(y1-y0)//k*k
+        k=8; now,m=pic; x0,y0,x1,y1=VIEW; w=(x1-x0)//k*k; h=(y1-y0)//k*k
         small=lambda a: a[:a.shape[0]//k*k,:a.shape[1]//k*k].reshape(a.shape[0]//k,k,a.shape[1]//k,k).mean((1,3))
         ys,xs=np.nonzero(s.canvas[::8,::8].sum(2));
         if len(xs)==0:return []
@@ -171,6 +318,15 @@ class Nav:
         s.pos=old; out=sorted(set((round(a,4),tuple(map(int,b))) for a,b in out),reverse=True); return out[:3]
     def start(s):
         s.raw=s.rawlook(); im=nav_day(s.raw); s.paint(im); s.free.add(s.pos); s.frame=im; return im
+    def step_turn(s,key,next_key,count):
+        """Offer an optional continuation through a surveyed forest corner."""
+        s._turn_request=(next_key,count)
+        s._turn_sent=0
+        try:
+            s.step(key,1)
+            return s._turn_sent
+        finally:
+            s._turn_request=None
     def step(s,key,n=1,again=False):
         """Hold an arrow key for about n tiles. Returns how many tiles it really went."""
         if s.frame is None: s.start()
@@ -180,27 +336,84 @@ class Nav:
         s.move_tiles(key,n)
         started=time.monotonic()
         last=None
+        expected=(d[0]*n,d[1]*n)
+        turn=getattr(s,"_turn_request",None) if n==1 else None
+        turning=False
+        previous_scroll=0
+        predicted=(s.pos[0]+expected[0],s.pos[1]+expected[1])
+        next_global=.25
+        global_checks=0
         # The first snapshot often predates the move and matches the old tile
         # perfectly. Prefer two stable later frames, and never restore that stale picture.
         while True:
             im2=s.rawlook()
+            s._strong_shift=False
+            s._forest_texture=False
+            s._scroll_pixels=0
             k,score=s.shift(before,im2,near)
             elapsed=time.monotonic()-started
-            if (score < .85 and elapsed >= .25 and (n == 1 or getattr(s,'shore_travel',False))
-                    and getattr(s,'scene',None)=='Bug Bite Forest' and hasattr(s,'forest_match')):
+            if s._scroll_pixels and elapsed<1.65:
+                # The actor is already walking. Wait for two independent,
+                # advancing camera offsets before issuing the next leg.
+                if (turn and 0<previous_scroll<s._scroll_pixels and s._scroll_pixels>=6
+                        and im2.info.get("hud",{}).get("map")=="Bug Bite Forest"
+                        and before.info.get("hud",{}).get("map")=="Bug Bite Forest"):
+                    next_key,count=turn
+                    e=STEP[next_key]
+                    turn=None
+                    turning=True
+                    for i in range(count):
+                        if i:
+                            # RunNav.rawlook interrupts immediately on battle or
+                            # an area change. Never queue an unchecked second key.
+                            fresh=s.rawlook()
+                            if fresh.info.get("hud",{}).get("map")!="Bug Bite Forest":
+                                break
+                        s.move_tiles(next_key,1)
+                        s._turn_sent+=1
+                    n+=s._turn_sent
+                    expected=(d[0]+e[0]*s._turn_sent,d[1]+e[1]*s._turn_sent)
+                    predicted=(s.pos[0]+expected[0],s.pos[1]+expected[1])
+                    # Check both legs and alternatives if a command was blocked.
+                    near=[(i*d[0]+j*e[0],i*d[1]+j*e[1])
+                          for i in (0,1) for j in range(s._turn_sent+2)]
+                    started=time.monotonic()
+                    last=None
+                    continue
+                previous_scroll=s._scroll_pixels
+                time.sleep(.035)
+                continue
+            # A full expected translation over surveyed ground is positive
+            # evidence of motion. Stationary/partial/ambiguous views still
+            # require another frame. Area changes are verified by RunNav.
+            if (s._strong_shift and k==expected and getattr(s,"name",None)=="main"
+                    and getattr(s,"scene",None) and im2.info.get("hud",{}).get("map")==s.scene
+                    and before.info.get("hud",{}).get("map")==s.scene
+                    and (s.pos[0]+k[0],s.pos[1]+k[1]) in s.free):
+                break
+            if (score < .85 and getattr(s,'scene',None)=='Bug Bite Forest' and hasattr(s,'forest_match')):
                 # Moving sprites can drown out dark foliage in the scrolling
-                # comparison. Require two matching map fixes before accepting.
-                match=s.forest_match(im2)
-                expected=(d[0]*n,d[1]*n)
-                if match and match[1]==(s.pos[0]+expected[0],s.pos[1]+expected[1]):
+                # comparison. Confirm the expected tile twice from fresh frames.
+                match=None
+                if s._forest_texture:
+                    from forest_locator import confirm_step
+                    match=confirm_step(im2,s.pos,predicted)
+                if match is None and elapsed>=next_global and global_checks<2:
+                    match=s.forest_match(im2)
+                    global_checks+=1
+                    next_global=elapsed+.18
+                if match and match[1]==predicted:
                     if last==expected:
                         k,score=expected,match[0]
                         break
                     last=expected
-                    time.sleep(.05)
+                    # The next lookup needs a fresh frame. Avoid a full global
+                    # transform between two matching local observations.
+                    next_global=elapsed
+                    time.sleep(.015)
                     continue
             if score>=.85 and k==last:
-                if k==(d[0]*n,d[1]*n) or (k!=(0,0) and elapsed>=.35):
+                if k==expected or (k!=(0,0) and elapsed>=(.95 if turning else .35)):
                     break
                 if k==(0,0) and elapsed>=.75:
                     break
@@ -219,7 +432,11 @@ class Nav:
             if score>=.6 and k!=(0,0): s.pos=(s.pos[0]+k[0],s.pos[1]+k[1]); s.raw=im2; s.frame=im2=nav_day(im2); s.free.add(s.pos); s.paint(im2); return abs(k[0])+abs(k[1])
         if score<.6: s.save(); im2.save(B/'nav-lost.png'); before.save(B/'nav-before.png'); raise RuntimeError(f'lost track after {key} {n}: {score:.2f}')
         moved=abs(k[0])+abs(k[1])
-        for i in range(1,moved+1): s.free.add((s.pos[0]+d[0]*i,s.pos[1]+d[1]*i))
+        if turning:
+            # A multi-axis result is never a line of newly surveyed floor.
+            s.free.add((s.pos[0]+k[0],s.pos[1]+k[1]))
+        else:
+            for i in range(1,moved+1): s.free.add((s.pos[0]+d[0]*i,s.pos[1]+d[1]*i))
         s.pos=(s.pos[0]+k[0],s.pos[1]+k[1])
         if moved == 0:
             token = (s.pos,key)
@@ -262,11 +479,21 @@ class Nav:
         if leaf>.75: return 60
         return 1.2 if leaf<.2 else 4
     def route(s,goal,near=0,avoid=(),radius=None):
+        import world_routing
         risks=risk_map((tile,2,4) for tile in set(avoid))
         heat=s.heat()
         now=time.monotonic()
+        denied=world_routing.blocked_edges(s,now)
+        surrounded=world_routing.blocked_tiles(denied)
+        overland=(s.name=="main" and getattr(s,'scene',None) and world_routing.on_mainland(s)
+                  and world_routing.grid() is not None)
+        obstacles=world_routing.atlas_obstacles(s) if overland else set()
         def cost(tile,key,nxt):
-            if s.edge_cooldown.get((tile,key),0) > now:
+            if (tile,key) in denied or nxt in surrounded:
+                return None
+            # An old atlas can include drifted positions inside a tree. The
+            # player may leave a blocked spawn tile but may not route into it.
+            if overland and (world_routing.state(nxt) not in (1,4) or (tile,key)==world_routing.BAD_EDGE):
                 return None
             if getattr(s,"survey_only",False) and nxt not in s.free:
                 return None
@@ -285,7 +512,8 @@ class Nav:
                 if ground is not None and ground>=100:
                     return None
                 floor=6 if ground is None else ground
-            return max(1,floor)+hint+risks.get(nxt,0)+heat.get(nxt,0)+min(s.wall.get((tile,key),0),3)*3
+            penalty=8 if nxt in obstacles else min(s.wall.get((tile,key),0),3)*3
+            return max(1,floor)+hint+risks.get(nxt,0)+heat.get(nxt,0)+penalty
         return astar(s.pos,goal,near,STEP,cost,radius=radius)
     def route_hint(s,tile,key,nxt): return 0
     def goto(s,goal,near=0,seconds=180,avoid=True,until=None,radius=None):
