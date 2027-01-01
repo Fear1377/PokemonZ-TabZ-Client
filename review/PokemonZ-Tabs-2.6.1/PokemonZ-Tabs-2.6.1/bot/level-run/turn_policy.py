@@ -44,7 +44,8 @@ def changed_lines(before, after):
     for size in range(min(len(before), len(after)), 0, -1):
         if before[-size:] == after[:size]:
             return after[size:]
-    return after[-6:]
+    # No common line: all of it came after `before`. Without anything to compare, older lines may be among them.
+    return list(after) if before else after[-6:]
 
 
 def absorb_effect(before, after, old_log, new_log, move="Absorb"):

@@ -6,13 +6,15 @@
     "webview-breakpoint": "WebView2 reports breakpoint exception 0x80000003 and prompts for termination",
     "unit-control": "Identify controlled units and partners across switches in both modes",
     "move-catalog": "Share source-backed move rules and persist observed indicators across users of each move",
+    "progression": "Resume the selected story quests and recover after encounters",
     "targeting": "Recognize and select opponents",
     "pathing": "Navigate around trees and other obstacles",
     "healer": "Recognize and use the healer",
     "black-screen": "Recover the map after a blank screen or failed handshake",
     "layout": "Keep the game large and the activity panel small",
     "turn-zero": "Recover when turn processing stalls at zero",
-    "single-window": "Play and train in a single window"
+    "single-window": "Play and train in a single window",
+    "action-latency": "Limit avoidable gaps between ready actions to 200 ms and log delays and rejected inputs"
   },
   "updates": [
     {
@@ -73,6 +75,65 @@
         "game-menu": "Realign and sign-out worked in the sandbox. Native reconnect left a blank map, and signing out and back in restored play.",
         "targeting": "A live Mellow Meadow battle recorded three targeted Leech Life attacks confirmed by PP spend, followed by a win for 33 XP."
       }
+    },
+    {
+      "version": "0.1.0-beta.9",
+      "reported": [
+        "unit-control",
+        "move-catalog",
+        "targeting",
+        "pathing",
+        "progression"
+      ],
+      "fixed": [
+        "unit-control",
+        "move-catalog",
+        "targeting",
+        "pathing",
+        "progression",
+        "healer"
+      ],
+      "verified": {
+        "unit-control": "Offline captures and simulated switches cover a friendly and wild Paras, opposing Rattata, a reversed Nincada roster, an obscured actor and a character change.",
+        "move-catalog": "Offline tests cover re-equipped cards, PP-only casts, role-specific cooldowns, live targeting and transfer of confirmed ranges. A replay of 60 archived captures separated 53 aim overlays, six movement overlays and one unpainted view.",
+        "targeting": "Offline captures and controlled markers cover lookalikes, animation shifts within one tile, a moving target, an unknown marker, and a change of game session.",
+        "pathing": "The recorded atlas and compiled map replay kept 214 steps outbound and 215 returning, avoided repeated wall contacts and recovered the rainy Meadow capture at (4, 64).",
+        "progression": "A simulated journal run exercised acceptance, hunting and verified turn-in for six stages, then resumed Pretty Birdy at 3/10 with a stale character checkpoint.",
+        "healer": "A delayed acknowledgement, a persistent dialog and the button fallback were tested offline. No movement was issued while the healer was blocking movement."
+      }
+    },
+    {
+      "version": "0.1.0-beta.10",
+      "reported": [
+        "action-latency",
+        "move-catalog",
+        "unit-control",
+        "pathing",
+        "targeting",
+        "progression"
+      ],
+      "fixed": [
+        "unit-control",
+        "targeting",
+        "pathing",
+        "progression"
+      ],
+      "verified": {
+        "unit-control": "Recorded lookalike teams and obscured party members exercised the separate actor and opponent checks.",
+        "targeting": "A 25-turn development sample had 33 damage or knockout confirmations, three explicit misses and three unconfirmed attempts out of 39 aimed actions.",
+        "pathing": "The live development run crossed Blue Nest Pass to northern Karp Kove and entered Coral Reef. Recovery and restarts were needed during development.",
+        "progression": "The journal confirmed Pretty Birdy turned in after resuming at 3/10. Wave Rider reached 2/4. The final hand-in is unverified."
+      }
+    },
+    {
+      "version": "0.1.0-beta.11",
+      "reported": ["targeting", "pathing", "unit-control", "progression", "action-latency", "healer"],
+      "fixed": ["targeting", "unit-control"]
+    },
+    {
+      "version": "0.1.0-beta.12",
+      "reported": ["progression", "pathing", "targeting"],
+      "fixed": []
     }
   ],
   "pending_reports": []

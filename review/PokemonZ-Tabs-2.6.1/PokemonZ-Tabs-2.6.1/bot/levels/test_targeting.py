@@ -94,13 +94,13 @@ class ForestReplay(unittest.TestCase):
             self.assertIsNone(phase.confirm(armed,center,tile))
 
     def test_approach_checks_live_blue_floor_and_avoids_covered_centre(self):
-        center=(512,240)
+        center=(448,272)              # (512,240) is the tile of a tree
         board=np.array(self.frame)
         y,x=np.ogrid[:608,:960]
         diamond=np.abs(x-center[0])/32+np.abs(y-center[1])/16<.94
         color=np.rint(battle.V.tints(self.watch.floor)['move']).astype(np.uint8)
         board[diamond]=color
-        board[237:244,509:516]=0
+        board[269:276,445:452]=0
         blue=Image.fromarray(board)
         latest=Mock(return_value=self.frame)
         phase=battle.adaptive_view(self.watch,self.targets,Mock(),Mock(),snap=latest)
@@ -115,6 +115,57 @@ class ForestReplay(unittest.TestCase):
             point=phase.click.call_args.args
             self.assertNotEqual(point,center)
             self.assertEqual(blue.getpixel(point),tuple(color))
+            # One picture without the tile does not drop the walk.
+            phase.click.reset_mock()
+            owner.side_effect=None
+            latest.side_effect=[self.frame]+[blue]*200
+            phase.step(blue,center,3)
+            phase.click.assert_called_once()
+
+    def test_a_walk_refused_under_a_crown_does_not_use_up_the_turn(self):
+        """2026-12-27 03:14:07: "cover-exit-unsafe" nine times in nine seconds, after the attack."""
+        center=(448,272)
+        board=np.array(self.frame)
+        y,x=np.ogrid[:608,:960]
+        board[np.abs(x-center[0])/32+np.abs(y-center[1])/16<.94]=np.rint(battle.V.tints(self.watch.floor)['move']).astype(np.uint8)
+        blue=Image.fromarray(board)
+        for pp,tries in ((2,2),(6,4)):
+            event=battle.EncounterBoundary(lambda *a,**k:None)
+            phase=battle.adaptive_view(self.watch,self.targets,event,Mock(),snap=lambda:blue)
+            phase.mp,phase.pp=lambda frame:3,lambda frame:pp
+            phase.click=Mock(side_effect=battle.CombatRecheck("cover-exit-unsafe"))
+            with patch.object(battle,'turn_owner',return_value='me'):
+                for turn in (1,2):
+                    event("turn",n=turn)
+                    phase.click.reset_mock()
+                    for _ in range(tries-1):
+                        with self.assertRaises(battle.CombatRecheck):
+                            phase.step(blue,center,3)
+                    self.assertEqual([phase.step(blue,center,3) for _ in range(3)],[(3,False)]*3)
+                    self.assertEqual(phase.click.call_count,tries)
+                phase.click.side_effect=battle.CombatRecheck("actor-changed")
+                event("turn",n=3)
+                with self.assertRaises(battle.CombatRecheck):
+                    phase.step(blue,center,3)
+                self.assertEqual(event.unsafe,0)
+
+    def test_a_tile_whose_paint_is_gone_twice_is_left_alone_that_turn(self):
+        """2026-12-31 16:25:08: "movement-not-legal" twelve times for one tile, and Parasect's turn was over."""
+        center=(448,272)
+        board=np.array(self.frame)
+        y,x=np.ogrid[:608,:960]
+        board[np.abs(x-center[0])/32+np.abs(y-center[1])/16<.94]=np.rint(battle.V.tints(self.watch.floor)['move']).astype(np.uint8)
+        blue=Image.fromarray(board)
+        event=battle.EncounterBoundary(lambda *a,**k:None)
+        phase=battle.adaptive_view(self.watch,self.targets,event,Mock(),snap=lambda:blue)
+        phase.mp,phase.pp=lambda frame:3,lambda frame:6
+        phase.click=Mock(side_effect=battle.CombatRecheck("movement-not-legal"))
+        with patch.object(battle,'turn_owner',return_value='me'):
+            for turn in (1,2):
+                event("turn",n=turn)
+                with self.assertRaises(battle.CombatRecheck):
+                    phase.step(blue,center,3)
+                self.assertEqual(phase.step(blue,center,3),(3,False))          # the plan then goes on without this tile
 
     def test_hidden_candidates_and_missing_enemies_are_rejected(self):
         foe=self.targets[(4,-4)]

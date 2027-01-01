@@ -107,7 +107,8 @@ def pp_value(frame):
     if value is not None:
         return value
     actual = np.asarray(frame.crop(PP_BADGE).convert("RGB"), dtype=int)
-    score, best = min((np.mean(abs(actual - target)), value) for value, target in pp_examples())
+    score, best = min(((np.mean(abs(actual - target)), value) for value, target in pp_examples()),
+                      default=(float("inf"),None))
     # Raw guest captures are lossless. Other PP values must not inherit a nearby match.
     return best if score <= 0.5 else None
 

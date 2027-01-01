@@ -34,6 +34,10 @@ def foot_cell(player,foe):
     if max(abs(u-i),abs(v-j))>.37:return None
     return i,j,x0+32*(i-j),y0+16*(i+j)
 
+# The hunting water east of Rainbow Lodge shows its own name in the game.
+REEF_WATERS=("Coral Reef","Raging Caelum")
+
+
 def grid_origin(player):
     return round((player["x"]+4)/8)*8,round((player["y"]+16)/8)*8
 
@@ -106,20 +110,33 @@ def occupied_point(image,player,foe):
 
 def gauges(image):
     """Top-to-bottom visible gauges, matched by actual portrait crop and fill color."""
-    a=np.asarray(image)
+    # The nine readable portrait rows occupy only 4% of a native image.
+    # Always take a fresh crop, including after animation or gauge changes.
+    a=(np.asarray(image.crop((837,100,928,376))) if isinstance(image,Image.Image)
+       else np.asarray(image)[100:376,837:928])
+    # Sample identical six scanlines on all nine bars at once. The fresh
+    # portrait crop is still independent of previous frames and animations.
+    if a.shape[:2]!=(276,91):
+        return []
+    parts=a[(6+32*np.arange(9))[:,None]+np.arange(6),29:91]
+    widths=[]
+    for r,g,b in ((173,239,74),(240,96,48)):
+        mask=(parts[...,0]==r)&(parts[...,1]==g)&(parts[...,2]==b)
+        widths.append(mask.sum(axis=2).max(axis=1))
     result=[]
-    for slot in range(10):
-        y=106+slot*32
-        if y+7>=400:break
-        part=a[y:y+6,866:928]
-        cols=[]
-        for color,rgb in (("green",(173,239,74)),("red",(240,96,48))):
-            mask=mask_for(part,[rgb])
-            width=int(mask.sum(axis=1).max())
-            if width:cols.append((width,color))
-        if not cols:continue
-        width,color=max(cols)
-        face=a[y-6:y+14,837:858]
+    for slot in range(9):
+        y=6+slot*32
+        cols=[(int(w[slot]),color) for color,w in zip(("green","red"),widths) if w[slot]]
+        face=a[y-6:y+14,:21]
+        if not cols:
+            # At 1 HP a bar may contain no solid fill pixels at native
+            # resolution. Only the current observer can supply team proof.
+            carry=getattr(image,"info",{}).get("_critical_bars",{}).get(slot)
+            if not carry or carry[1]!=face.tobytes():
+                continue
+            width,color=1,carry[0]
+        else:
+            width,color=max(cols)
         result.append((color,face.copy(),min(width,60)))
     return result
 

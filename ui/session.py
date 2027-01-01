@@ -37,22 +37,35 @@ terminate_job=api("TerminateJobObject",W.BOOL,W.HANDLE,W.UINT)
 close=api("CloseHandle",W.BOOL,W.HANDLE)
 open_process=api("OpenProcess",W.HANDLE,W.DWORD,W.BOOL,W.DWORD)
 wait=api("WaitForSingleObject",W.DWORD,W.HANDLE,W.DWORD)
+process_times=api("GetProcessTimes",W.BOOL,W.HANDLE,*[C.POINTER(W.FILETIME)]*4)
+
+def transport_alive(path):
+    """Whether the process that wrote this host.json still runs.
+
+    Windows gives old process numbers to new programs, so the process must also have started within the minute before
+    the file was written. On 2026-12-23 at 10:58, 30 files of ended runs were left, and one number was in use again."""
+    try:
+        pid=int(json.loads(path.read_bytes())["pid"])
+        written=path.stat().st_mtime
+    except (KeyError,TypeError,ValueError,OSError):
+        return False
+    h=open_process(0x101000,False,pid)
+    if not h:
+        return False
+    try:
+        if wait(h,0)!=258:
+            return False
+        times=[W.FILETIME() for _ in range(4)]
+        if not process_times(h,*map(C.byref,times)):
+            return True
+        started=((times[0].dwHighDateTime<<32)+times[0].dwLowDateTime)/1e7-11644473600
+        return -60<=started-written<=2
+    finally:
+        close(h)
 
 def trainer_present():
     # The original launcher uses a different profile key for the same game.
-    for path in STORE.glob("*/host.json"):
-        try:
-            pid=int(json.loads(path.read_bytes())["pid"])
-            h=open_process(0x100000,False,pid)
-            if h:
-                try:
-                    if wait(h,0)==258:
-                        return True
-                finally:
-                    close(h)
-        except (KeyError,ValueError,OSError):
-            continue
-    return False
+    return any(transport_alive(path) for path in STORE.glob("*/host.json"))
 
 class Session:
     def __init__(self,pair):
@@ -60,6 +73,7 @@ class Session:
         self.directory=STORE/f"window-{pair[1]}"
         self.log=self.directory/"launcher.log"
         self.console=self.directory/"dashboard.log"
+        self.campaign=self.directory/"events.jsonl"
         self.fights=RUN/"level-fights.log"
         self.stopfile=self.directory/("takeover-"+uuid.uuid4().hex)
         self.guard=self.child=self.job=None
@@ -79,16 +93,17 @@ class Session:
             if self.job:
                 terminate_job(self.job,1)
 
-    def start(self,options,mouse=False,keyboard=False):
+    def start(self,options,mouse=False,keyboard=False,evolve=False,bosses=False):
         if self.child or trainer_present():
             raise RuntimeError("Stop the trainer in PokémonZ Tabs before starting here.")
         self.directory.mkdir(parents=True,exist_ok=True)
-        self.offsets={p:p.stat().st_size if p.exists() else 0 for p in (self.console,self.log,self.fights)}
+        self.offsets={p:p.stat().st_size if p.exists() else 0 for p in (self.console,self.log,self.fights,self.campaign)}
         try:
             self.job=create(None,None)
-            # Background workers must yield CPU to the desktop. Child processes
+            # The trainer plays against a clock of a few seconds. On 2026-12-27, with every processor busy, "below normal" gave it
+            # 4.6 seconds of processor time in 150, and a fight went unplayed. Never above normal. Child processes
             # inherit both the priority class and the job lifetime.
-            limits=Limits(flags=0x2000|0x20, priority=sp.BELOW_NORMAL_PRIORITY_CLASS)
+            limits=Limits(flags=0x2000|0x20, priority=sp.NORMAL_PRIORITY_CLASS)
             if not self.job or not set_job(self.job,9,C.byref(limits),C.sizeof(limits)):
                 raise C.WinError(C.get_last_error())
             with self.lifecycle:
@@ -99,12 +114,13 @@ class Session:
                 self.guard.start()
             env=dict(os.environ,PZ_DASH_STOP=str(self.stopfile),PZ_INPUT_GUARD=self.guard.name,
                      PZ_MOVE_DB=str(MOVE_DB),PZ_MOVE_WRITER="observer",PZ_CLIENT="tabs",
+                     PZ_EVOLVE="1" if evolve else "0",PZ_BOSS_QUESTS="1" if bosses else "0",
                      OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1",
                      PYTHONIOENCODING="utf-8",PYTHONDONTWRITEBYTECODE="1")
             args=[PYTHON,"-s","-B","-u",RUN/"tab_train.py",*map(str,self.pair),*options]
             with self.console.open("ab") as out:
                 self.child=sp.Popen(args,cwd=RUN,stdin=sp.PIPE,stdout=out,stderr=sp.STDOUT,
-                                    env=env,creationflags=HIDDEN|sp.BELOW_NORMAL_PRIORITY_CLASS)
+                                    env=env,creationflags=HIDDEN|sp.NORMAL_PRIORITY_CLASS)
             with self.lifecycle:
                 if self.revoked.is_set():
                     raise RuntimeError("Dashboard control lost.")
@@ -132,6 +148,17 @@ class Session:
                                 row=json.loads(s)
                             except ValueError:
                                 row=s
+                            if path==self.campaign:
+                                # The full quest trace can include journal pages and battle logs.
+                                if not isinstance(row,dict) or row.get("event") not in {
+                                    "quest synchronized","quest progress","healed","turn-in verified",
+                                    "checkpoint retry","equipped loadout","confirmed equipped move",
+                                    "equipped move spent PP awaiting effect","approaching field contact",
+                                    "confirmed wild marker","switched quest patrol","decision"}:
+                                    continue
+                                row={k:row[k] for k in ("event","quest","phase","progress","total","slots",
+                                     "learnedUnequipped","reason","move","species","actor","move_id","ready")
+                                     if k in row}
                             yield row if isinstance(row,dict) else {"msg":s}
             except OSError:
                 continue
@@ -170,4 +197,12 @@ class Session:
                 except sp.TimeoutExpired:
                     self.child.kill()
                     self.child.wait(timeout=2)
+            if self.child:
+                # A stopped trainer is ended from outside and cannot remove its own record.
+                record=self.directory/"host.json"
+                for _ in range(10):
+                    if not transport_alive(record):
+                        record.unlink(missing_ok=True)
+                        break
+                    time.sleep(.05)
             self.stopfile.unlink(missing_ok=True)

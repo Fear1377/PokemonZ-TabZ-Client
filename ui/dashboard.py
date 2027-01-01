@@ -14,10 +14,12 @@ from session import HIDDEN, INSTALL, MOVE_DB, PYTHON, ROOT, Session
 MODES = {"One wild battle":"single", "Combat assist":"assist", "Train to level":"level",
          "Find a Pokémon":"species", "Quest sequence":"quests", "Karp Kove to level 10":"kove-10",
          "Three Pidgey wins":"pidgey","Pretty Birdy quest":"pretty-birdy",
-         "Walk through Blue Nest Pass":"shore"}
+         "Walk through Blue Nest Pass":"shore", "Wave Rider (experimental)":"wave-rider"}
 AREAS = {"Mellow Meadow":"meadow","Karp Kove":"kove","Bug Bite Forest":"forest",
          "Blue Nest Pass":"pass","Choose by level":"auto"}
-SPECIES = {"Magikarp":"magikarp","Feebas":"feebas","Rattata":"wild_rattata","Bidoof":"bidoof"}
+SPECIES = {"Magikarp":"magikarp","Feebas":"feebas","Rattata":"wild_rattata","Bidoof":"bidoof",
+           "Paras":"paras","Weedle":"weedle","Nincada":"nincada","Wurmple":"wurmple",
+           "Ledyba":"ledyba","Kricketot":"kricketot","Pidgey":"pidgey"}
 ROLES = {"My Pokémon":"player","Partner":"partner","Both":"both"}
 QUESTS = ("Little Rattie's Siblings","Harvest Moon Flowers","Snorlax Hungry!","Bug Problem",
           "Buzz Buzz Good Night","Pretty Birdy")
@@ -27,6 +29,7 @@ HINTS = {
     "assist":"Play recognized battle turns only. You control travel.",
     "level":"Travel and battle until you reach your chosen level.",
     "species":"Seek the selected species in its known area. Other encounters can interrupt.",
+    "wave-rider":"Continue from Pretty Birdy via Lapras, or resume Wave Rider in Coral Reef. Check the journal if paused.",
     "quests":"Complete these quests in story order. Checkpoints belong to this game window.",
     "kove-10":"Travel to Karp Kove and train until level 10.",
     "pidgey":"Travel to Blue Nest Pass and win three Pidgey fights.",
@@ -35,6 +38,8 @@ HINTS = {
 
 def arguments(plan,area,level,species,role,first,last):
     mode=MODES[plan]
+    if mode=="wave-rider":
+        return ["--mode","quests","--quest-from","5","--quest-to","5","--continue-story","--survey-from","Lapras"]
     if mode=="shore":
         return ["--mode","level","--one-fight","--area","north-shore"]
     if mode=="single":
@@ -65,7 +70,18 @@ def describe(row):
         return f"Turn {row.get('n','')}  ·  {len(row.get('foes') or [])} opponents"
     if name=="equipped loadout":
         slots=[s.get("name") for s in row.get("slots",[]) if s.get("name") and not s.get("unavailable")]
-        return "Moves   " + "  /  ".join(slots)
+        extra=", ".join(row.get("learnedUnequipped") or ())
+        return "Moves   " + "  /  ".join(slots) + (f"   ·   Learned but unequipped   {extra}" if extra else "")
+    if name in ("quest progress","quest synchronized"):
+        return f"{row.get('quest','Quest')}   ·   {row.get('progress',0)}/{row.get('total','?')}   ·   {row.get('phase','')}"
+    if name=="turn-in verified":
+        return f"Turn-in verified   ·   {row.get('quest','Quest')}"
+    if name in ("approaching field contact","confirmed wild marker"):
+        return f"Approaching   ·   {row.get('species','wild Pokémon')}"
+    if name=="equipped move spent PP awaiting effect":
+        return f"{row.get('move','Move')} used PP   ·   Waiting for an effect"
+    if name=="confirmed equipped move":
+        return f"Hit confirmed   ·   {row.get('move','Move')}"
     if name=="movement":
         return f"Walking   {row.get('tile')}  →  {row.get('destination')}"
     if name=="world route batch":
@@ -108,7 +124,7 @@ class Controller:
         self.generation=0
         self.rebind=False
         self.values=DEFAULTS.copy()
-        self.record=False
+        self.record=self.evolve=self.bosses=False
         self.starting=None
         self.port=None
 
@@ -151,7 +167,7 @@ class Controller:
         self.last_state=None
         self.control_lost.clear()
         self.send("config",modes=MODES,areas=list(AREAS),species=list(SPECIES),roles=list(ROLES),
-                  quests=QUESTS,hints=HINTS,defaults=self.values,record=self.record,
+                  quests=QUESTS,hints=HINTS,defaults=self.values,record=self.record,evolve=self.evolve,bosses=self.bosses,
                   generation=self.generation,recovery=self.rebind)
 
     def playable(self):
@@ -273,7 +289,7 @@ class Controller:
         if not isinstance(values,list) or len(values)!=7 or not all(isinstance(v,str) for v in values):
             return
         args=arguments(*values)
-        self.values,self.record=values,cmd.get("record") is True
+        self.values,self.record,self.evolve,self.bosses=values,*(cmd.get(k) is True for k in ("record","evolve","bosses"))
         try:
             if cmd.get("record") is True:
                 from record_run import Recording
@@ -283,7 +299,7 @@ class Controller:
             self.starting=session
             if self.control_lost.is_set():
                 raise RuntimeError("Dashboard interrupted.")
-            session.start(args,self.mouse,self.keys)
+            session.start(args,self.mouse,self.keys,self.evolve,self.bosses)
             self.run=session
         except Exception:
             self.finish_recording()
@@ -381,7 +397,7 @@ class Controller:
         elif op=="settings":
             values=cmd.get("values")
             if isinstance(values,list) and len(values)==7 and all(isinstance(v,str) and len(v)<100 for v in values):
-                self.values,self.record=values,cmd.get("record") is True
+                self.values,self.record,self.evolve,self.bosses=values,*(cmd.get(k) is True for k in ("record","evolve","bosses"))
         elif op=="start":
             self.start(cmd)
         elif op=="reconnect":
@@ -502,7 +518,9 @@ def main(args):
     client=Controller(0,fixture=fixture)
     exe=Path(args[2]) if fixture else INSTALL/"PokemonZTabs.exe"
     client.port=Port("Local\\"+args[0],exe,lambda kind,**fields:client.events.put((kind,fields)),fixture)
-    if probe:client.launch_args=("--data",str(profile))
+    if probe:
+        client.launch_args=("--data",str(profile))
+        client.port.prepare_address=False
     client.loop()
 
 

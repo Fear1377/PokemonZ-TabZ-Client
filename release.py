@@ -92,9 +92,19 @@ def test(root):
     subprocess.run([sys.executable,'-B','-m','unittest','test_issues'],cwd=root,check=True)
     verify(runtime_files(root), lambda p: (root/p).read_bytes())
     smoke(root)
-    for folder in ('ui', BOT/'level-run', BOT/'levels'):
-        subprocess.run([sys.executable, '-B', root/'ui/isolation.py', 'tests', root/PYTHON],
-                       cwd=root/folder, check=True, env=dict(os.environ, PZ_CLIENT='tabs'))
+    args = [sys.executable, '-B', root/'ui/isolation.py', 'tests', root/PYTHON]
+    env = dict(os.environ, PZ_CLIENT='tabs')
+    subprocess.run(args, cwd=root/'ui', check=True, env=env)
+    # These two groups share nothing and take ten minutes each, so they run side by side. Each one's report stays in one piece.
+    with tempfile.TemporaryFile() as first, tempfile.TemporaryFile() as second:
+        runs = [(subprocess.Popen(args, cwd=root/BOT/folder, env=env, stdout=out, stderr=subprocess.STDOUT), out)
+                for folder, out in (('level-run', first), ('levels', second))]
+        codes = [run.wait() for run, _ in runs]
+        for _, out in runs:
+            out.seek(0)
+            print(out.read().decode('utf-8', 'replace'), flush=True)
+    if any(codes):
+        raise subprocess.CalledProcessError(next(c for c in codes if c), args)
 
 
 def git(*args):

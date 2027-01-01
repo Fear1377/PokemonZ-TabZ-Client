@@ -5,6 +5,19 @@ import time
 
 Tile = tuple[int,int]
 MAX_AGE = .55
+SLOWEST_AGE = 1.6
+
+
+def allowed_age(ages):
+    """Follow the computer's real capture speed, within a fixed limit.
+
+    When every capture takes 0.7 s, a 0.55 s limit rejects all of them and the
+    turn runs out. Opponents do not move during our turn, so steadily slow
+    pictures are still usable. One late picture among fast ones is not.
+    """
+    if len(ages)<3:
+        return MAX_AGE
+    return min(SLOWEST_AGE,max(MAX_AGE,1.6*sorted(ages)[len(ages)//2]))
 
 
 @dataclass(frozen=True)
@@ -72,6 +85,7 @@ class Scene:
     resources: tuple
     cursor: object
     hold: str
+    max_age: float = MAX_AGE
 
     def at(self, tile):
         hits=[t for t in self.units if t.unit.tile==tile]
@@ -85,6 +99,16 @@ class SceneTracker:
         self.epoch=self.generation=self.seq=0
         self.last=None
         self.context=self.control=None
+        self.ages=()
+        self.max_age=MAX_AGE
+
+    def late(self,age):
+        """Whether a picture is too old to use. Its age still counts, so a steadily slow computer is allowed for."""
+        ages=(self.ages+(age,))[-5:]
+        if not 0<=age<4 or age<=allowed_age(ages):
+            return False
+        self.ages=ages
+        return True
 
     def revoke(self):
         self.generation+=1
@@ -109,8 +133,13 @@ class SceneTracker:
                 dx=u.tile[0]-p.tile[0]+camera[0]
                 dy=u.tile[1]-p.tile[1]+camera[1]
                 if abs(dx)+abs(dy)<=1 or (u.role and u.binding and u.tile==p.tile):
-                    matches.append(t)
+                    matches.append((abs(dx)+abs(dy),t))
             candidates.append(matches)
+        # Whoever still stands on its tile is the same one. Two Zigzagoons side by side each fit both former places, so
+        # neither was ever certain: on 2026-12-23 at 11:24:43 a card was opened seven times and no attack went out.
+        stayed=[[t for gap,t in group if not gap] for group in candidates]
+        resting={id(t) for group in stayed for t in group}
+        candidates=[same or [t for _,t in group if id(t) not in resting] for same,group in zip(stayed,candidates)]
         tracks=[]
         for u,options in zip(detections,candidates):
             conflict=(sum(d.tile==u.tile for d in detections)>1 or len(options)>1 or
@@ -125,17 +154,23 @@ class SceneTracker:
                grid=Grid(),cursor=None,camera=(0,0),roster=(),manual=False,zero=False):
         self.seq+=1
         now=self.clock()
-        if (not 0<=now-captured<=MAX_AGE or (self.last and captured<=self.last.captured)
+        age=now-captured
+        if 0<=age<4:
+            self.ages=(self.ages+(age,))[-5:]
+        limit=self.max_age=allowed_age(self.ages)
+        if (not 0<=age<=limit or (self.last and captured<=self.last.captured)
                 or not grid.calibrated()):
             mode="stale"
         if mode not in ("field","battle") or manual or zero:
             owner=""
         context=window,area,mode
+        if mode=="stale" and self.context and self.context[:2]==context[:2]:
+            context=self.context              # one late picture is no other fight: whoever is known is only asked for again
         if context!=self.context:
             self.epoch+=1
             self.revoke()
             self.context=context
-        if self.last and captured-self.last.captured>1.25:
+        if self.last and captured-self.last.captured>max(1.25,2.5*limit):
             self.revoke()
         control=owner,turn,tuple(layout),tuple(roster),grid,manual,zero
         if control!=self.control:
@@ -150,7 +185,7 @@ class SceneTracker:
         hold=("manual" if manual else "turn-zero" if zero else mode if mode not in ("field","battle")
               else "waiting for control confirmation" if not actor else "")
         self.last=Scene(self.seq,captured,window,self.epoch,self.generation,area,mode,grid,turn,owner,
-                        actor,tracks,tuple(layout),tuple(resources),cursor,hold)
+                        actor,tracks,tuple(layout),tuple(resources),cursor,hold,limit)
         return self.last
 
 
@@ -165,6 +200,7 @@ class ActionLease:
 
     @classmethod
     def issue(cls, scene, slot=None, move_id="", target=None, *, ttl=1.2):
+        ttl*=scene.max_age/MAX_AGE
         if scene.hold or not scene.actor or not scene.actor.confirmed:
             return None
         if slot is not None and not any(c[:2]==(slot,move_id) for c in scene.layout):
@@ -178,7 +214,7 @@ class ActionLease:
         old=self.snapshot
         if current.hold:
             return current.hold
-        if now>self.deadline or not 0<=now-current.captured<=MAX_AGE or current.seq<=old.seq:
+        if now>self.deadline or not 0<=now-current.captured<=current.max_age or current.seq<=old.seq:
             return "expired"
         if any(getattr(old,key)!=getattr(current,key) for key in
                ("epoch","generation","window","area","mode","grid","owner","turn","layout","resources")):

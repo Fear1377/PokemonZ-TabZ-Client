@@ -11,6 +11,15 @@ class Readiness:
     duration: int | None = None
     basis: str | None = None
     ticks: set = field(default_factory=set)
+    checked_turn: object = None
+
+    def begin_turn(self, turn):
+        # A "cooling down" reply is authoritative for that turn only. The
+        # next owned turn can recheck the same card, subject to all normal
+        # PP, card and any known duration checks in observe().
+        if turn!=self.checked_turn:
+            self.checked_turn=turn
+            self.last_blocked=self.first_ready=None
 
     def observe(self,seq,*,rights,pp,cost,disabled=False,ready=None,cooling=False):
         if not rights or disabled or pp is not None and cost is not None and pp<cost:
@@ -18,6 +27,7 @@ class Readiness:
         elif cooling or ready is False:
             self.status="cooling"
             self.last_blocked=seq
+            self.first_ready=None
         elif pp is None or cost is None:
             self.status="unknown"
         elif ready is True:

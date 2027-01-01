@@ -3,6 +3,7 @@ import sys,os
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','guide-deps'))
 import numpy as np
 from collections import Counter
+from functools import lru_cache
 from scipy import fft, ndimage
 TOP,H,W=20,429,829
 import os
@@ -13,17 +14,82 @@ def _template(N):
 _F={};S=(1024,2048)
 def arena(a,sizes=(10,8,9,7,11,12,6)):
     """Screen position (x,y) of the arena's inner top corner from its black border, how well it fits, and its size in tiles."""
-    blk=(a[TOP:TOP+H,:W]==0).all(2).astype(np.float32);blk[302:,:69]=0;blk[363:,:355]=0
-    B=fft.rfft2(blk,S);best=None
+    rgb=a[TOP:TOP+H,:W]
+    blk=(rgb[...,0]==0)&(rgb[...,1]==0)&(rgb[...,2]==0)
+    blk[302:,:69]=0;blk[363:,:355]=0
+    if len(sizes)==1 and (same:=_unmoved_arena(blk,sizes[0])):
+        return same
+    return _matched_arena(np.packbits(blk).tobytes(),tuple(sizes))
+
+def _bordered(blk,ox,oy,N):
+    """Whether the arena's black border lies exactly here: black all around, and hardly anything black on the board.
+
+    The score below is the border's share of all black in the picture. In Glimmering Cave the walls around the board are
+    black too, so it stayed near .6. On 2026-12-24 from 11:36 the board was given up in every second turn there.
+    """
+    outer,inner=_template(N) if N not in _RINGS else _RINGS[N]
+    _RINGS[N]=outer,inner
+    top,left=oy-32-TOP,ox-(N+2)*32
+    y0,y1=max(0,top),min(blk.shape[0],top+outer.shape[0])
+    x0,x1=max(0,left),min(blk.shape[1],left+outer.shape[1])
+    if y1<=y0 or x1<=x0:
+        return False
+    here=blk[y0:y1,x0:x1]
+    part=np.s_[y0-top:y1-top,x0-left:x1-left]
+    shown=np.ones(here.shape,bool)               # neither the arrows nor the chat
+    ys,xs=np.ogrid[y0:y1,x0:x1]
+    shown&=~((ys>=302)&(xs<69))&~((ys>=363)&(xs<355))
+    ring=outer[part]&~inner[part]&shown; board=inner[part]&shown
+    if ring.sum()<.6*(outer.sum()-inner.sum()) or not board.any():
+        return False
+    return bool(here[ring].mean()>=.95 and here[board].mean()<=.05)
+
+_RINGS={}
+_LAST={}            # arena size: where its top corner was last found
+
+@lru_cache(maxsize=4)
+def _kernel(N):
+    outer,inner=_template(N)
+    return (outer&~inner).astype(np.float32)-np.float32(.35)*inner
+
+def _unmoved_arena(blk,N):
+    """The arena where it was in the last picture, or None when it has to be searched for.
+
+    Only the camera moves it. Sprites change the black pixels in every picture, and a full search each time was
+    the slowest part of finding the opponents. The last place must still hold more than 80 % of all black pixels,
+    which no second place can, and beat every place one pixel away.
+    """
+    if N not in _LAST:
+        return None
+    ox,oy=_LAST[N]
+    kernel=_kernel(N);ys,xs=np.nonzero(blk)
+    if not len(ys):
+        return None
+    def score(dx,dy):
+        y=ys-(oy+dy-32-TOP);x=xs-(ox+dx-(N+2)*32)
+        ok=(y>=0)&(y<kernel.shape[0])&(x>=0)&(x<kernel.shape[1])
+        return float(kernel[y[ok],x[ok]].sum(dtype=np.float64)/len(ys))
+    here=score(0,0)
+    if (here<=.8 and not _bordered(blk,ox,oy,N)) or any(score(dx,dy)>=here for dx in (-1,0,1) for dy in (-1,0,1) if dx or dy):
+        return None
+    return ox,oy,max(here,.95) if here<=.8 else here,N
+
+@lru_cache(maxsize=3)
+def _matched_arena(bits,sizes):
+    # Reuse correlation only for the exact same black border and occlusions.
+    # No sprite appearance, control evidence or previous tile is cached.
+    blk=np.unpackbits(np.frombuffer(bits,np.uint8),count=H*W).reshape(H,W).astype(np.float32)
+    B=fft.rfft2(blk,S);best=None;black=blk>0
     for N in sizes:
         if N not in _F:
-            outer,inner=_template(N)
-            kernel=(outer&~inner).astype(np.float32)-np.float32(.35)*inner
-            _F[N]=fft.rfft2(kernel,S).conj()
+            _F[N]=fft.rfft2(_kernel(N),S).conj()
         c=fft.irfft2(B*_F[N],S);i=np.unravel_index(c.argmax(),S);sc=float(c.max()/max(1,blk.sum()))
         oy,ox=[int(v) if v<n/2 else int(v)-n for v,n in zip(i,S)]
+        if .4<sc<=.8 and _bordered(black,ox+(N+2)*32,oy+32+TOP,N):sc=.95
         if best is None or sc>best[2]+.01:best=(ox+(N+2)*32,oy+32+TOP,sc,N)
         if sc>.93:break
+    if best and best[2]>.8:
+        _LAST[best[3]]=best[:2]
     return best
 def floor_colours(a,arena=None):
     region=a[60:400,200:800]
@@ -48,6 +114,24 @@ def floor_colours(a,arena=None):
                     return floor
         if f.sum()>90 and (np.abs(v-(.62*f+MOVE)).max(1)<3).sum()+(np.abs(v-f).max(1)<1).sum()>2500 and not any(np.abs(f-(.62*g+MOVE)).max()<3 for g in [np.array([w>>16,w>>8&255,w&255],dtype=float) for w in k[np.argsort(c)[::-1]][:6]]):return f
     return None
+GROUNDS=[]          # the wide-spread colors of the board the current fight is on, commonest first
+
+def learn_grounds(a,ox,oy,size):
+    """Note every kind of ground on this board. A board can have several, and each shows paint in its own color.
+
+    The floor estimate is one color only. In Glimmering Cave attacks on the second one were withheld for a whole fight."""
+    y,x=np.mgrid[TOP:TOP+H:2,0:W:2]
+    u,v=(x-ox)/64+(y-oy)/32,-(x-ox)/64+(y-oy)/32
+    seen=(u>.1)&(u<size-.1)&(v>.1)&(v<size-.1)&~((y>=322)&(x<69))&~((y>=383)&(x<355))
+    pixels=a[TOP:TOP+H:2,:W:2][seen]
+    codes,counts=np.unique((pixels[:,0].astype(int)<<16)|(pixels[:,1].astype(int)<<8)|pixels[:,2],return_counts=True)
+    order=np.argsort(-counts)[:7]
+    GROUNDS[:]=[(int(c)>>16,int(c)>>8&255,int(c)&255) for c in codes[order[counts[order]>=.01*len(pixels)]] if c]
+
+def ground_paint(label):
+    """What a tile painted for an attack ("aim") or a walk ("move") looks like on each kind of ground of this board."""
+    return tuple(tuple(int(v) for v in np.rint(tints(np.array(g,float))[label])) for g in GROUNDS)
+
 def tints(f):
     move=.62*f+MOVE;aim=.618*f+AIMC;return dict(move=move,aim=aim,hot=.8*aim,hotmove=.8*move,dark=.8*f)
 # Colours of the fixed things (trees, stumps, flowers) per map. Anything else inside the arena is a Pokemon.
@@ -70,9 +154,100 @@ def _table(pal):
     for c in pal:
         c=np.array(c,float);M,G=np.array(MOVE,float),np.array(AIMC,float)
         for t in (c,*tints(c).values(),.62*c+M/2,.618*c+G/2,*EDGE):      # halved: the grid lines between overlay tiles
-            for d in np.ndindex(3,3,3):
-                q=np.clip(np.round(t)+2*(np.array(d)-1),0,255).astype(int)>>2;lut[tuple(q)]=True
+            q=np.clip(np.round(t)+_NEIGHBOURS,0,255).astype(int)>>2
+            lut[tuple(q.T)]=True
     return lut
+_NEIGHBOURS=2*(np.indices((3,3,3)).reshape(3,-1).T-1)
+
+@lru_cache(maxsize=12)
+def _ground_palette(floor):
+    # Each of six colours has two bits, one for the ordinary tolerance
+    # and one for the strict tolerance. All three channels must agree
+    # on the same colour. Preserve the original floating-point cutoffs.
+    lut=np.zeros((3,256),np.uint16)
+    base=np.asarray(floor,dtype=float)
+    for bit,color in enumerate((base,*tints(base).values())):
+        d=np.abs(np.arange(256)[None,:]-color[:,None])
+        lut[d<=4]|=1<<bit
+        lut[d<=1.2]|=1<<(bit+8)
+    return lut
+
+@lru_cache(maxsize=2)
+def _other_ground(floor):
+    """Exact colors of the ground beside this one, plain and painted, or None. Glimmering Cave has dark blue and teal ground."""
+    from move_footprint import CAVE_GROUND
+    if floor not in CAVE_GROUND:
+        return None
+    shades={tuple(int(v) for v in np.rint(c)) for f in CAVE_GROUND
+            for c in (np.array(f,float),*tints(np.array(f,float)).values())}
+    return np.sort([(r<<16)|(g<<8)|b for r,g,b in shades])
+
+def ground_masks(patch,floor):
+    r,g,b=_ground_palette(tuple(floor))
+    matched=r[patch[...,0]]&g[patch[...,1]]&b[patch[...,2]]
+    plain,bare=(matched&255)!=0,matched>=256
+    same=other_ground(patch,floor)
+    return (plain,bare) if same is None else (plain|same,bare|same)
+
+def other_ground(patch,floor):
+    other=_other_ground(tuple(int(v) for v in floor))
+    if other is None:
+        return None
+    code=(patch[...,0].astype(np.int32)<<16)|(patch[...,1].astype(np.int32)<<8)|patch[...,2]
+    return other[np.minimum(np.searchsorted(other,code),len(other)-1)]==code
+
+@lru_cache(maxsize=8)
+def _inside(N):
+    y,x=np.mgrid[-40:N*32,-N*32:N*32]
+    u=x/64+y/32;v=-x/64+y/32
+    return (u>-.6)&(v>-.6)&(u<N)&(v<N)
+
+SIGN=((203,156,131),(189,130,98))          # the bubble of a sleeping, confused or paralyzed battler, and its shade
+
+
+def near(patch,color,far):
+    """Where no channel differs by more than `far` from this color. Bytes that wrap around need one comparison each, no
+    signs and no larger numbers: a tenth of the time, which counts on a busy computer."""
+    p=np.asarray(patch)
+    if p.dtype!=np.uint8:
+        p=p.astype(np.uint8)
+    out=None
+    for i,c in enumerate(color):
+        low=max(0,int(c)-far)
+        ok=(p[...,i]-np.uint8(low))<=np.uint8(min(255,int(c)+far)-low)
+        out=ok if out is None else out&ok
+    return out
+
+
+def sign(patch):
+    return near(patch,SIGN[0],4)|near(patch,SIGN[1],4)
+
+
+def feet_covered(patch,sl,m):
+    """Whether a status bubble covers what is below this body. It floats beside its owner, often over a neighbor."""
+    y,x=np.nonzero(m)
+    low={}
+    for row,col in zip(y+sl[0].start,x+sl[1].start):
+        low[col]=max(low.get(col,-1),row)
+    marks=sign(patch[:max(low.values())+14])
+    # On most columns the bubble begins right under the last visible pixel, and it reaches well below the body.
+    touching=sum(marks[row+1:row+5,col].any() for col,row in low.items())
+    bottom=max(low.values())
+    under=marks[bottom+6:bottom+14,min(low):max(low)+1]
+    return touching>=.45*len(low) and under.any(axis=0).sum()>=8
+
+
+def tile_with_hidden_feet(x,foot,ox,oy):
+    """The tile of a body whose feet cannot be seen: the first one in its column that lies below what is visible.
+
+    On 2026-12-23 at 13:20:07 a Hoothoot stood right beside Roselia under Parasect's bubble. It was taken for one that
+    stands a tile farther back, and her attack was withheld.
+    """
+    across=round((x+4-ox)/32)
+    down=next(s for s in range(-40,60) if (s-across)%2==0 and oy+16*s>=foot+2)
+    return (down+across)//2,(down-across)//2
+
+
 class Watch:
     def __init__(s,scenery=None,arena_floor=False):
         s.bg=None;s.floor=None;s.N=None;s.scenery=scenery;s.origin=None
@@ -80,6 +255,14 @@ class Watch:
         s.arena_floor=arena_floor
     def objects(s,a,player=None):
         ox,oy,sc,N=arena(a,(s.N,) if s.N else (10,8,9,7,11,12,6))
+        if s.N and sc<.6:
+            # A new encounter can start before the field is rendered. Never
+            # keep a cached dimension when current pixels prove a different one.
+            candidate=arena(a)
+            if candidate[2]>.8 and candidate[3]!=s.N:
+                ox,oy,sc,N=candidate
+                s.bg=s.floor=s.arena_candidate=None
+                s.known=None
         s.origin=(ox,oy) if sc>=.6 else None
         if sc>.8:
             s.N=N
@@ -94,19 +277,27 @@ class Watch:
                 s.arena_candidate=None
         elif s.N is None:
             s.arena_candidate=None
-        if s.floor is None and (not s.arena_floor or (s.origin and s.N)):
-            s.floor=floor_colours(a,(ox,oy,s.N) if s.arena_floor else None)
+        # The first post-transition image can be mostly sky, or still show
+        # the previous floor. Calibrate inside the confirmed arena, and
+        # recheck if none of the cached ground/paint survives in the frame.
+        if s.origin and s.N:
+            sample=a[60:400:8,200:800:8].astype(np.int16)
+            if s.floor is None or not any(np.count_nonzero(
+                    np.abs(sample-color).max(axis=2)<=3)>=32
+                    for color in (s.floor,*tints(s.floor).values())):
+                s.floor=floor_colours(a,(ox,oy,s.N))
+                if s.floor is not None:learn_grounds(a,ox,oy,s.N)
+        elif s.floor is None and not s.arena_floor:
+            s.floor=floor_colours(a)
         if s.floor is None or sc<.6 or not s.N:return None
         P=N*32;X=np.arange(-N*32,N*32)+ox;Y=np.arange(-40,P)+oy
         ok=(X>=0)&(X<W);oky=(Y>=TOP)&(Y<TOP+H)
         vis=np.outer(oky,ok);xx,yy=np.clip(X,0,W-1),np.clip(Y,0,TOP+H-1)
-        patch=a[yy][:,xx].astype(np.float32);vis&=~((yy[:,None]>=322)&(xx[None]<69))&~((yy[:,None]>=383)&(xx[None]<355))
-        plain=np.zeros(patch.shape[:2],bool);bare=plain.copy()
-        for c in (s.floor,*tints(s.floor).values()):
-            d=np.abs(patch-c).max(2);plain|=d<=4;bare|=d<=1.2
-        yyy,xxx=np.mgrid[-40:P,-N*32:N*32];u=xxx/64+yyy/32;v=-xxx/64+yyy/32
-        ins=(u>-.6)&(v>-.6)&(u<N)&(v<N)
-        s.patch=patch;return ox,oy,~plain&vis&ins&~(patch.max(2)<1),vis&ins,bare
+        patch=a[yy][:,xx];vis&=~((yy[:,None]>=322)&(xx[None]<69))&~((yy[:,None]>=383)&(xx[None]<355))
+        plain,bare=ground_masks(patch,s.floor)
+        vis&=_inside(N)
+        lit=(patch[...,0]|patch[...,1]|patch[...,2])!=0
+        s.patch=patch;return ox,oy,~plain&vis&lit,vis,bare
     def look(s,image,player):
         """Opponents as tile offsets from Budew (Right steps = u, Down steps = v), with their screen position."""
         a=np.asarray(image)[...,:3];r=s.objects(a,player)
@@ -114,9 +305,8 @@ class Watch:
         ox,oy,obj,vis,bare=r;out=[]
         pu,pv=s.tile(player['x']+4,player['y']+16,ox,oy)
         if s.scenery:
-            Y=np.arange(-40,s.N*32)+oy;X=np.arange(-s.N*32,s.N*32)+ox
-            g=scenery_mask(a,s.scenery)[np.clip(Y,0,a.shape[0]-1)][:,np.clip(X,0,a.shape[1]-1)]
-            new=obj&~g;s.bg=np.zeros_like(new);s.known=vis.copy()
+            g=scenery_mask(s.patch,s.scenery)
+            new=obj&~g&~sign(s.patch);s.bg=np.zeros_like(new);s.known=vis.copy()
             py,px=int(player['y'])-oy+40,int(player['x'])-ox+s.N*32;new[max(0,py-17):py+17,max(0,px-15):px+17]=False
             # Small wild sprites such as Wurmple can contribute fewer than 40
             # non-scenery pixels at the zoomed-out arena scale. Keep these
@@ -137,6 +327,9 @@ class Watch:
             y,x=np.nonzero(m);N=s.N;cx,cy=(x.min()+x.max())/2+sl[1].start-N*32+ox,(y.min()+y.max())/2+sl[0].start-40+oy
             if abs(cx-player['x'])<16 and abs(cy-player['y'])<18:continue
             u,v=s.tile(cx+4,cy+14,ox,oy)
+            if feet_covered(s.patch,sl,m):
+                from precise_hit import grid_origin
+                u,v=tile_with_hidden_feet(cx,int(y.max())+sl[0].start-40+oy,*grid_origin(player));u+=round(pu);v+=round(pv)
             k=Counter(tuple(int(z) for z in c) for c in s.patch[sl][m]);sig=[c for c,_ in k.most_common(8)]
             if s.scenery and (max(y.max()-y.min(),x.max()-x.min())>35 or m.sum()>440 or
                               flat(s.patch[sl][m])):continue  # scenery, shadow or damage bubble

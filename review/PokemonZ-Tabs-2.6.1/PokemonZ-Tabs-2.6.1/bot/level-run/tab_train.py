@@ -61,7 +61,12 @@ def parse_options(argv, settings):
     parser.add_argument("--one-fight", action="store_true")
     parser.add_argument("--quest-from",type=int,choices=range(len(QUEST_STAGES)))
     parser.add_argument("--quest-to",type=int,choices=range(len(QUEST_STAGES)))
+    parser.add_argument("--continue-story",action="store_true",
+                        help="Inspect the next story quest after completing Pretty Birdy.")
+    parser.add_argument("--survey-from",choices=("Snorlax","Lapras","Wailmer"))
     options=parser.parse_args(argv)
+    if options.survey_from and not options.continue_story:
+        parser.error("--survey-from requires --continue-story")
     form,game=options.form,options.game
     if not (form.isdecimal() and game.isdecimal()):
         raise ValueError("Expected two launcher window handles")
@@ -72,6 +77,8 @@ def parse_options(argv, settings):
     target=options.target_level if options.target_level is not None else settings.get("targetLevel",30)
     species=options.species or settings.get("species")
     area=options.area or settings.get("area","auto")
+    if options.continue_story and mode!="quests":
+        parser.error("--continue-story requires Quest sequence ending at Pretty Birdy")
     if options.one_fight:
         if mode != "level":
             parser.error("One battle requires level mode")
@@ -82,7 +89,14 @@ def parse_options(argv, settings):
         return form,game,profile,mode,["--assist-roles",options.assist_roles]
     if mode=="quests":
         first,last=quest_range(options.quest_from,options.quest_to)
-        return form,game,profile,mode,["--quest-from",str(first),"--quest-to",str(last)]
+        args=["--quest-from",str(first),"--quest-to",str(last)]
+        if options.continue_story:
+            if last!=len(QUEST_STAGES)-1 or QUEST_STAGES[last]!="Pretty Birdy":
+                parser.error("--continue-story requires Quest sequence ending at Pretty Birdy")
+            args.append("--continue-story")
+            if options.survey_from:
+                args.extend(["--survey-from",options.survey_from])
+        return form,game,profile,mode,args
     return form,game,profile,mode,plan_arguments(mode,target,species,area)
 
 
@@ -122,18 +136,22 @@ def attach(form,game,mode,directory,training):
                       PYTHONNOUSERSITE="1",PZ_RUN_DIRECTORY=str(directory))
     os.chdir(B)
     with (directory/"launcher.log").open("ab") as log:
+        started=time.monotonic()
         host=subprocess.Popen([sys.executable,"-s","-B","-u",str(B/"tabs_host.py"),"--attach",form,game],
                               stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=NOWIN)
         try:
-            for _ in range(125):
+            # Cold Windows imports and file scanning can exceed five seconds.
+            # The host publishes its ready file atomically after opening the pipe.
+            while time.monotonic()-started<25:
                 if info.exists() and info.stat().st_size:
+                    print(f"Attached game transport in {time.monotonic()-started:.2f}s.",flush=True)
                     break
                 if host.poll() is not None:
                     print("The game transport stopped. See launcher.log.",flush=True)
                     return 2
                 time.sleep(.04)
             else:
-                print("The game transport did not become ready.",flush=True)
+                print(f"The game transport did not become ready after {time.monotonic()-started:.2f}s. See launcher.log.",flush=True)
                 return 2
             stop_path=os.environ.get("PZ_DASH_STOP")
             def host_alive():

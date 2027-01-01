@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageStat
 
 import fast_io
+import world_routing
 from coast_approach import DIRECTIONS, FieldSearch, movement, tile_distance
 from forest_targets import sightings
 from kove_memory import ShoreMap, displacement, terrain
@@ -24,7 +25,9 @@ def gold_dark(frame):
 
 def field_targets(frame, name, species):
     if name in ('Bug Bite Forest','Blue Nest Pass'):
-        return [(x,y-14) for kind,x,y in sightings(frame) if kind not in ('Beedrill','Vespiquen','Pidgeotto')]
+        return [(x,y-14) for kind,x,y in sightings(frame)
+                if kind not in ('Beedrill','Vespiquen','Pidgeotto')
+                and (not species or kind.casefold()==species.casefold()) and tile_distance((x,y-14))>.55]
     if name!='Mellow Meadow':
         return []
     visible=karp_vision.read(normalize(frame))
@@ -44,7 +47,9 @@ def field_targets(frame, name, species):
     foes.extend(dict(foe,kind='wild_rattata') for foe in visible['rats'])
     if '--sentret' in sys.argv:
         species='meadow_gold'
-    return [(foe['x'],foe['y']) for foe in foes if species is None or foe['kind']==species]
+    return list(dict.fromkeys((foe['x'],foe['y']) for foe in foes
+                              if (species is None or foe['kind']==species)
+                              and tile_distance((foe['x'],foe['y']))>.55))
 
 
 def approach_order(points, prefer_isolated=False):
@@ -60,8 +65,21 @@ def approach_order(points, prefer_isolated=False):
     return sorted(ordered,key=rank)
 
 
+def hunt_origin(runner,frame,name):
+    """Read the existing atlas without moving its saved position or performing input."""
+    if runner is None or runner.scene!=name or runner.frame is None:
+        return None
+    matches=runner.locate(4,runner.field_picture(frame))
+    if not matches or matches[0][0]<.64 or (len(matches)>1 and matches[0][0]-matches[1][0]<.075):
+        return None
+    tile=matches[0][1]
+    if runner.labels.get(tile,name)==name and world_routing.state(tile) in (1,4):
+        return tile
+    return None
+
+
 def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stopped=None,scout=None,
-             prefer_isolated=False,encounter=None):
+             prefer_isolated=False,encounter=None,navigator=None):
     start=time.monotonic()
     deadline=start+seconds
     local_deadline=min(deadline,start+30)
@@ -72,6 +90,9 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
     attempt=(encounter or {}).get("searchAttempt",0)
     heading=DIRECTIONS[attempt%len(DIRECTIONS)]
     search=FieldSearch(heading)
+    anchored=False
+    origin=None
+    obstacles=()
     while time.monotonic()<local_deadline and not stopped():
         if frame is None:
             frame=fast_io.snap()
@@ -87,15 +108,53 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
         if last_move is not None:
             key,previous=last_move
             steps=displacement(previous,view,key)
+            if points and (steps==0 or (steps is None and np.abs(view-previous).mean()<1.2)) and not stopped():
+                # The first frame after a press may predate the move. Verify it
+                # before marking a tree, then target only from the newer frame.
+                if not any(movement(*point)[0][0]<=1.8 for point in points):
+                    time.sleep(.05)
+                    frame=fast_io.snap()
+                    if roster(frame):
+                        return True
+                    if frame.info.get('hud',{}).get('map')!=label:
+                        return False
+                    view=terrain(frame)
+                    points=approach_order(field_targets(frame,name,species),prefer_isolated)
+                    steps=displacement(previous,view,key)
             search.observe(key,steps,previous,view,now)
+            if origin is not None:
+                dx,dy=world_routing.STEPS[key]
+                moved=origin[0]+dx*(steps or 0),origin[1]+dy*(steps or 0)
+                if steps is None or world_routing.state(moved) not in (1,4):
+                    origin=None
+                    anchored=False
+                else:
+                    origin=moved
             last_move=None
         if points:
             empty_until=now+20
         elif now>=empty_until:
             return False
         available=search.available(now)
+        if navigator is not None and not anchored:
+            runner=navigator()
+            origin=hunt_origin(runner,frame,name)
+            anchored=True
+            if origin is not None:
+                obstacles=world_routing.atlas_obstacles(runner)
+        # Starting training in the target zone may skip source travel entirely.
+        # Reacquire the source atlas once after a verified local block.
+        need_fix=(navigator is not None and origin is None and search.failed_moves and scout is not None)
+        denied=()
+        if origin is not None:
+            denied=world_routing.blocked_edges(runner,now)
+            available=[key for key in available for dx,dy in [world_routing.STEPS[key]]
+                       if (origin,key) not in denied and (origin,key)!=world_routing.BAD_EDGE
+                       and world_routing.area((origin[0]+dx,origin[1]+dy))==world_routing.area(origin)
+                       and world_routing.state((origin[0]+dx,origin[1]+dy)) in (1,4)]
         step=None
         recheck=False
+        best=None
         for x,y in points:
             directions=movement(x,y)
             if search.clicked(x,y):
@@ -105,9 +164,15 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
                     return False
                 nearby=ShoreMap.pack_size(points,(x,y))
                 from field_control import field_click
-                if not field_click(frame,(x,y),points,lambda im:field_targets(im,name,species),stopped):
-                    # A sprite without a current hostile marker is not a
-                    # confirmed opponent. Re-rank until the view moves.
+                walk=[]
+                if not field_click(frame,(x,y),points,lambda im:field_targets(im,name,species),stopped,
+                                   approach=walk.append):
+                    if walk:
+                        plan=search.chase(walk[0],available,now,origin=origin,denied=denied,obstacles=obstacles)
+                        if plan:
+                            best=(plan[0],1,plan[2])
+                            break
+                    # Re-rank after losing a marker or a valid approach.
                     search.tried.append((x,y))
                     time.sleep(.12)
                     frame=None
@@ -128,11 +193,20 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
                     time.sleep(.025)
                 recheck=True
                 break  # Re-rank the updated sightings before moving.
+            if need_fix:
+                continue
+            if origin is not None or search.blocked:
+                plan=search.chase((x,y),available,now,origin=origin,denied=denied,obstacles=obstacles)
+                if plan and (best is None or plan[0]<best[0]):
+                    best=plan
+                if best and prefer_isolated:
+                    break
+                continue
             step=next(((gap,key) for gap,key in directions if gap>.30 and key in available),None)
             if step:
                 break
         else:
-            if not points and scout is not None and not stopped():
+            if best is None and (not points or origin is not None or need_fix) and scout is not None and not stopped():
                 before_scout=time.monotonic()
                 if scout(frame):
                     return True
@@ -144,17 +218,23 @@ def approach(seconds=120,species=None,*,initial=None,name='Mellow Meadow',stoppe
                 scout=None
                 # The surveyed reposition invalidates the local movement origin.
                 search=FieldSearch(heading)
+                anchored=False
+                origin=None
                 continue
         if recheck:
             continue
         if stopped() or search.failed_moves>=6:
             return False
+        if best is not None:
+            step=best[1:]
         if step is None:
             if not available:
+                if origin is not None:
+                    return False
                 time.sleep(.12)
                 frame=None
                 continue
-            step=(2.25,search.next_direction(available))
+            step=(1 if origin is not None else 2.25,search.next_direction(available))
         gap,key=step
         search.heading=key
         last_move=key,view

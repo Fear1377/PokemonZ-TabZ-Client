@@ -82,7 +82,31 @@ ForEach-Object {
     return [row for row in rows if int(row["pid"],0) in pids]
 
 
+def require_launcher_idle():
+    """Check the launcher's session-wide singleton without taking ownership.
+
+    A private desktop and --data isolate the trial's input and settings but
+    share the launcher's Windows session. The duplicate-instance dialog has
+    the same title as the launcher and no sign-in controls.
+    """
+    kernel=C.WinDLL("kernel32",use_last_error=True)
+    probe=kernel.OpenMutexW
+    probe.argtypes,probe.restype=(W.DWORD,W.BOOL,W.LPCWSTR),W.HANDLE
+    handle=probe(0x00100000,False,r"Local\PokemonZTabs")  # SYNCHRONIZE, no wait
+    if not handle:
+        error=C.get_last_error()
+        if error==2:  # ERROR_FILE_NOT_FOUND
+            return
+        raise C.WinError(error)
+    kernel.CloseHandle.argtypes,kernel.CloseHandle.restype=(W.HANDLE,),W.BOOL
+    kernel.CloseHandle(handle)
+    raise RuntimeError("PokemonZ Tabs is already open in this Windows session. "
+                       "The isolated launcher test cannot run until the existing launcher exits.")
+
+
 def trial(root, env, fault="", timeout=35, shell=None):
+    if fault=="launcher":
+        require_launcher_idle()
     run=uuid.uuid4().hex
     started=datetime.now(timezone.utc)
     logdir=diagnostics()
